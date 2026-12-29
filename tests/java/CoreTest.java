@@ -183,6 +183,7 @@ public class CoreTest {
         check(Math.abs(under(full, 0, 255) - 127.5) < 2, "tint: half the blue left at full warmth (white is " + Math.round(under(full, 16, 255)) + "," + Math.round(under(full, 8, 255)) + "," + Math.round(under(full, 0, 255)) + ")");
         int dim = Shade.argb(0, 50);
         check((dim & 0xFFFFFF) == 0 && Math.abs((dim >>> 24) - 128) < 2, "tint: extra dimming is plain black");
+        check(Shade.over(full, 0) == full && Shade.over(0, 0.6) == 153 << 24 && Math.abs(under(Shade.over(full, 0.5), 0, 255) - under(full, 0, 255) / 2) < 2, "tint: the veil over it halves what's left");
         check(Shade.dark(0) == 1 && Shade.dark(2) == 1 && Shade.dark(12) < 1e-9 && Shade.dark(5) > 0.3 && Shade.dark(46) == 0, "extra dimming only in the dark");
     }
 

@@ -9,6 +9,8 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
 
+import com.nemesis.dimwit.core.Shade;
+
 /**
  * The tint itself: one see-through window over everything, CarPlay and Android Auto too. The same kind the car's own
  * blue light filter uses (type 2049, the top layer, flags 0x318: no touches, no focus; anyone may, PhoneWindowManager of
@@ -37,7 +39,27 @@ class Tint {
     }
 
     /** what's on the screen now, for the app and the tests */
-    int shown() { return hidden || SystemClock.elapsedRealtime() < backAt ? 0 : color; }
+    int shown() { return hidden || SystemClock.elapsedRealtime() < backAt ? 0 : Shade.over(color, veil()); }
+
+    // the veil: plain dark that comes and goes smoothly, to hide a jump of the car's own (Keeper.turn)
+    private double from, to;
+    private long at, ms;
+
+    synchronized double veil() {
+        double x = ms <= 0 ? 1 : Math.max(0, Math.min(1, (SystemClock.elapsedRealtime() - at) / (double) ms));
+        return from + (to - from) * x * x * (3 - 2 * x);
+    }
+
+    void veil(double goal, long time) {
+        synchronized (this) { from = time <= 0 ? goal : veil(); to = goal; ms = time; at = SystemClock.elapsedRealtime(); }
+        main.removeCallbacks(move);
+        main.post(move);
+    }
+
+    private final Runnable move = new Runnable() { @Override public void run() {
+        draw.run();
+        if (SystemClock.elapsedRealtime() < at + ms) main.postDelayed(this, 40);
+    } };
 
     private final Runnable draw = new Runnable() { @Override public void run() {
         int c = shown();
@@ -65,7 +87,7 @@ class Tint {
     /** on the main thread, as the service goes */
     void remove() {
         color = 0; hidden = true;
-        main.removeCallbacks(draw);
+        main.removeCallbacks(draw); main.removeCallbacks(move);
         if (view != null) try { ((WindowManager) context.getSystemService(Context.WINDOW_SERVICE)).removeView(view); } catch (RuntimeException e) { }
         view = null;
     }

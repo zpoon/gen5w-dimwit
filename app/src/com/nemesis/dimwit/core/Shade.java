@@ -21,6 +21,14 @@ public final class Shade {
         return (int) Math.round(a * 255) << 24 | r << 16 | g << 8;
     }
 
+    /** plain dark (0 to 1) over a tint, in one colour */
+    public static int over(int argb, double veil) {
+        double v = Math.max(0, Math.min(0.75, veil)), b = (argb >>> 24) / 255.0, a = 1 - (1 - b) * (1 - v);
+        if (v < 0.004) return argb;
+        double k = b * (1 - v) / a;
+        return (int) Math.round(a * 255) << 24 | (int) Math.round((argb >> 16 & 255) * k) << 16 | (int) Math.round((argb >> 8 & 255) * k) << 8 | (int) Math.round((argb & 255) * k);
+    }
+
     /** how much of the extra dimming for this light: all of it in the dark, none from dusk on */
     public static double dark(double l) {
         double x = (Math.log(1 + 12) - Math.log(1 + Math.max(0, l))) / (Math.log(1 + 12) - Math.log(1 + 2));

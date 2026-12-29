@@ -46,6 +46,7 @@ public final class Keeper extends Service {
         double light = Double.NaN, wanted = Double.NaN, target = Double.NaN;
         boolean held, carAuto;    // carAuto: the owner turned the car's own back on
         boolean warmOn, themeOn, themeOff, night, camera, phone, ownFilter, cameraKnown = true;   // themeOff: the owner chose a look in the car's settings
+        boolean turning;
         boolean pair, guess; int both = -1;     // pair: a car with only a day and a night brightness, both: those; guess: no light readings, its day or night instead
         boolean road, mod; boolean[] key = new boolean[2];     // road: dark road mode; key: which star keys are ours
         double warmth = Double.NaN, warmthWanted = Double.NaN; int tint;
@@ -389,7 +390,7 @@ public final class Keeper extends Service {
         extra = Math.max(0, Math.min(50, p.getInt("extra", 0)));
         boolean gone = new File(getFilesDir(), RELEASED).exists(), fading = false;
         int argb = 0;
-        if (Double.isNaN(l) || gone || !warmOn && extra == 0 && !road) {
+        if (Double.isNaN(l) || gone || !warmOn && extra == 0 && !road && !(pair && themeOn)) {
             cool = pace(p, new Steady()); clear = pace(p, new Steady());
         } else {
             cool.begin(100); clear.begin(100);
@@ -417,16 +418,43 @@ public final class Keeper extends Service {
         if (!themeOn || gone) {
             if (had[2] >= 0 && !gone && screen.look(had[2])) note(had[0], had[1], -1);
             look = pace(p, new Steady()); lookSet = -1;
+            if (turnAt >= 0) { turnAt = -1; tint.veil(0, 0); }
         } else if (!Double.isNaN(l)) {
             if (l <= Light.NIGHT) night = true; else if (l >= Light.DAY || Double.isNaN(look.target())) night = l < Light.DAY && l <= (Light.NIGHT + Light.DAY) / 2.0;
             look.tick(now, night ? 0 : 100, parked);
             if (pair && road) look(p, now, 2);
             else if (!Double.isNaN(look.target())) look(p, now, look.target() < 50 ? 2 : 1);
         }
-        s.night = lookSet == 2;
-        return fading;
+        s.night = lookSet == 2; s.turning = turnAt >= 0;
+        return fading || turnAt >= 0;
     }
     private volatile boolean overPhone = true;
+
+    /**
+     * On a car with only a day and a night brightness the change is a jump. So it's hidden: into the night the picture darkens to about
+     * where night will be, the car switches under that, and the veil lifts; into the day the veil is there first. How far apart
+     * a car's two levels are isn't known, hence the lifting: what doesn't match goes by softly.
+     */
+    static final double VEIL = 0.6;
+    private static final long[] DOWN = { 12000, 6000, 3000 };
+    private static final long LIFT = 1800;
+    private long turnAt = -1;            // when the car is to switch to night, under the veil
+
+    private boolean turn(SharedPreferences p, long now, int v) {
+        if (v == 1) {
+            if (turnAt >= 0) { turnAt = -1; tint.veil(0, LIFT / 2); }      // light again before it was night
+            if (screen.look() == 1) return false;
+            tint.veil(VEIL, 0);
+            return true;
+        }
+        if (turnAt < 0) {
+            long down = DOWN[Math.max(0, Math.min(2, p.getInt("fade", 1)))];
+            tint.veil(VEIL, down); turnAt = now + down;
+        }
+        if (now < turnAt) return false;
+        turnAt = -1;
+        return true;
+    }
 
     private void look(SharedPreferences p, long now, int v) {
         int is = screen.look();
@@ -441,6 +469,16 @@ public final class Keeper extends Service {
             road = false;
             note(had[0], had[1], -1);
             lookSet = -1;
+            return;
+        }
+        // softly only from one we set to the other, and where the tint can make way for a camera
+        boolean soft = pair && !road && lookSet > 0 && cameraKnown && (is == 1 || is == 2);
+        if (!soft && turnAt >= 0) { turnAt = -1; tint.veil(0, 0); }
+        if (soft && (is != v || turnAt >= 0)) {
+            if (!turn(p, now, v)) return;
+            if (screen.look(v)) lookAt = now;
+            lookSet = v;
+            tint.veil(0, LIFT);
             return;
         }
         if (is != v && screen.look(v)) lookAt = now;

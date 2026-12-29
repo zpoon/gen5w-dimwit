@@ -85,10 +85,16 @@ public class CarTest {
         for (int i = 0; i < 10; i++) { VideoSetupManager.bright = false; Handler.run(20000); VideoSetupManager.bright = true; Handler.run(8000); }
         check(VideoSetupManager.dims == m, "ten bridges: it stays in day");
         VideoSetupManager.bright = false; Handler.run(20000); check(Keeper.state.dimsIn > 0, "says when it will be night (" + Keeper.state.dimsIn + " s)");
-        Handler.run(50000); check(VideoSetupManager.dim == 2 && Keeper.state.night && VideoSetupManager.dims == m + 1, "really dark: night, once");
+        int k = 0, last = 0; boolean smooth = true, under = false;
+        for (int i = 0; i < 700 && VideoSetupManager.dim == 1; i++) { Handler.run(100); int a = over() >>> 24; if (Math.abs(a - last) > 8 && VideoSetupManager.dim == 1) smooth = false; if (a > 0) k++; last = a; }
+        check(VideoSetupManager.dim == 2 && smooth && k > 50 && k < 75 && last > 140, "darkens smoothly over about 6 s, then the car switches under it (" + k / 10.0 + " s)");
+        Handler.run(2500); check(over() == 0, "and the veil lifts");
+        Handler.run(1000); check(VideoSetupManager.dim == 2 && Keeper.state.night && VideoSetupManager.dims == m + 1, "really dark: night, once");
         VideoSetupManager.bright = true; Handler.run(1000); VideoSetupManager.bright = false; Handler.run(5000); check(VideoSetupManager.dim == 2, "a lamp: still night");
         check(press().equals("Dark road on") && VideoSetupManager.dim == 2 && over() != 0, "dark road: night and the tint"); press(); check(over() == 0, "and off");
-        VideoSetupManager.bright = true; Handler.run(6000); check(VideoSetupManager.dim == 1, "day again within seconds");
+        VideoSetupManager.bright = true; for (int i = 0; i < 80 && VideoSetupManager.dim == 2; i++) Handler.run(100); check(VideoSetupManager.dim == 1 && (over() >>> 24) > 100, "day again within seconds, the veil there first"); Handler.run(2500); check(over() == 0, "lifted");
+        VideoSetupManager.bright = false; for (int i = 0; i < 900 && over() == 0; i++) Handler.run(100); Handler.run(1000); PgsManager.listener.onRearViewStatusChanged(true); check(over() == 0, "a camera in the middle of it: no veil"); PgsManager.listener.onRearViewStatusChanged(false);
+        VideoSetupManager.bright = true; Handler.run(9000); check(VideoSetupManager.dim == 1 && over() == 0, "light again in the middle of it: day, nothing left over");
         check(VideoSetupManager.sets == n && VideoSetupManager.mode == 1 && day() == 18 && night() == 6, "the car's own levels are never touched");
         on(false); Handler.run(2000); check(VideoSetupManager.dim == 0 && !f("taken").exists(), "off: the car switches by itself again");
         VideoSetupManager.bright = false; Handler.run(20000); press(); check(VideoSetupManager.dim == 2, "dark road by itself"); press(); check(VideoSetupManager.dim == 0 && !f("taken").exists(), "and back to the car's");

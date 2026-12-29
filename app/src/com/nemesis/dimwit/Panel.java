@@ -290,7 +290,7 @@ final class Panel extends View {
         final float r = wide - 60;
         String now = s.road ? "Dark road" : s.on ? s.night ? "Night" : "Day" : "Off";
         String say = s.road ? "Dark road mode is on." : !s.on ? s.carAuto ? "You picked a mode in the car's settings, so this went off." : "The car switches by itself."
-            : Double.isNaN(s.light) ? "Waiting for the car to say day or night." : s.dimsIn > 0 && !s.night ? "It got darker. Night in " + s.dimsIn + " s if it stays that way." : "Steady";
+            : Double.isNaN(s.light) ? "Waiting for the car to say day or night." : s.turning ? "Going to night" : s.dimsIn > 0 && !s.night ? "It got darker. Night in " + s.dimsIn + " s if it stays that way." : "Steady";
         int dim = prefs.getInt("dim", 60), extra = prefs.getInt("extra", 0);
         rows(c, 118, new String[][] {
             { null, "Your car has one brightness for day and one for night. This stops it jumping to night under a bridge." },
