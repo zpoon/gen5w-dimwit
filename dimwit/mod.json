@@ -16,6 +16,7 @@
     "zpoon"
   ],
   "license": "AGPL-3.0",
+  "repo": "https://github.com/zpoon/gen5w-dimwit",
   "description": "The screen follows the car's light sensor by curves you drag into shape: brightness, and warmth at night, over CarPlay and Android Auto too. Bridges and shadows do nothing. Removing it gives the screen back to the car.",
   "live": true,
   "apps": [

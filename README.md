@@ -15,6 +15,8 @@ dims when it has really been dark for a while (a minute, unless you choose other
 - **Your own level:** set the brightness in the car's settings and it stays until the light really changes. Turning the car's automatic brightness on switches Dimwit off.
 - **Off means off:** switching it off or removing it gives the screen back to the car as it was.
 
+![The warmth curve](docs/warmth.png)
+
 Curves can only be changed in Park.
 
 **Not tested on a car yet.** It should run on head units that set the screen by the car's light sensor; on others the app says so and changes nothing.
