@@ -116,6 +116,16 @@ jobs:
           [ -n "$DIMWIT_KEYSTORE_B64" ] || echo "::warning title=Signing::no DIMWIT_KEYSTORE_B64 secret: signed with a throwaway key, which won't install over a release build"
           ANDROID_SDK="$ANDROID_SDK_ROOT" tools/build_apk.sh
 
+      # an update only installs over a build signed with the same key: this is its certificate, not a secret
+      - name: Check the app's signature is Dimwit's
+        env:
+          HAS_KEY: ${{ secrets.DIMWIT_KEYSTORE_B64 != '' }}
+        run: |
+          GOT=$("$ANDROID_SDK_ROOT/build-tools/34.0.0/apksigner" verify --print-certs app/dimwit.apk | grep -i 'SHA-256' | head -n 1 | sed 's/.*: *//')
+          echo "::notice title=Signed with::$GOT"
+          [ "$HAS_KEY" = true ] || exit 0
+          [ "$GOT" = 24705e1ee869139ed9362cfa2947906beb19527172475f56146099796b999e4a ] || { echo "::error title=Signing::not Dimwit's key: the DIMWIT_KEYSTORE_B64 secret is wrong"; exit 1; }
+
       - name: Build NEMESIS package + USB bundle
         run: tools/make_package.sh
 
