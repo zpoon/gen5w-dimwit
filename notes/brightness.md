@@ -45,6 +45,7 @@ Read from US Ioniq 5 firmware 260903 (method names checked on the six US builds 
 - Never switching at all (the day look held at night too, only the veil and the slider) would have no blink, but the veil must come off for a camera, so a rear camera at night would be shown at day's light; and blacks would glow. Not built.
 - Beta.29 (a video, and his eye: "a flash for a single frame, very noticeable"): the levels meet (0.50 and 0.51 of day). Into night the veil went some 11 ms too early, a flash; into the day a whole dark frame. With the same waits the videos differ by up to a refresh, as a wait begun at any moment meets the screen's next refresh sooner or later. So from beta.30 the veil comes and goes with a frame (`Tint.veilWithFrame`, Choreographer) and the wait counts from there: 8 ms into night, 24 ms into the day, worked out from the four videos, some 8 ms to the dark side. A flash is worse than a blink: never the other side of that.
 - Fade "Off" from beta.30: no veil, one clean change after the wait.
+- Beta.30 still showed a flash, on the way back to day. The car's own time to change isn't steady enough to meet. From beta.31 the fade is off as it comes (Nick), and with it on the waits are well to the dark side: 0 and 55 ms. Don't tune these two finer: a blink is what a fade costs here.
 
 ## A step between day and night (Nick, 2026-12-29)
 

@@ -78,6 +78,7 @@ public class CarTest {
     static void older() {
         on(false); VideoSetupManager.light = false; VideoSetupManager.dayLevel = 18; VideoSetupManager.nightLevel = 6; VideoSetupManager.mode = 1; Keeper.prefs(new Context()).edit().putString("curve0", "").commit();
         int n = VideoSetupManager.sets; VideoSetupManager.dim = 0;
+        set("fade", 1);
         // as Nick's: the sensor says 0 whatever the light, the car says day or night
         stop(); ClusterManager.last = 0; Keeper.prefs(new Context()).edit().putBoolean("lit", false).commit(); start(); on(true); sensor(0, 8);
         check(Keeper.state.pair && Keeper.state.supported && VideoSetupManager.dim == 1 && f("taken").exists(), "older car: held in day within seconds, though the sensor says 0");
@@ -96,8 +97,8 @@ public class CarTest {
         int ticks = VideoSetupManager.dims; Handler.run(3000); check(VideoSetupManager.dims == ticks, "sent once"); Handler.run(2500); check(over() == 0, "lifted");
         VideoSetupManager.bright = false; for (int i = 0; i < 900 && over() == 0; i++) Handler.run(100); Handler.run(1000); PgsManager.listener.onRearViewStatusChanged(true); check(over() == 0, "a camera in the middle of it: no veil"); PgsManager.listener.onRearViewStatusChanged(false);
         VideoSetupManager.bright = true; Handler.run(9000); check(VideoSetupManager.dim == 1 && over() == 0, "light again in the middle of it: day, nothing left over");
-        set("fade", 3); int once = VideoSetupManager.dims, most = 0; VideoSetupManager.bright = false; for (int i = 0; i < 900; i++) { Handler.run(100); most = Math.max(most, over() >>> 24); }
-        check(VideoSetupManager.dim == 2 && VideoSetupManager.dims == once + 1 && most <= 1, "fade off: night in one go after the wait, no veil"); VideoSetupManager.bright = true; for (int i = 0; i < 90; i++) { Handler.run(100); most = Math.max(most, over() >>> 24); }
+        Keeper.prefs(new Context()).edit().remove("fade").commit(); Keeper.changed(); int once = VideoSetupManager.dims, most = 0; VideoSetupManager.bright = false; for (int i = 0; i < 900; i++) { Handler.run(100); most = Math.max(most, over() >>> 24); }
+        check(VideoSetupManager.dim == 2 && VideoSetupManager.dims == once + 1 && most <= 1, "as it comes: night in one go after the wait, no veil, no flash"); VideoSetupManager.bright = true; for (int i = 0; i < 90; i++) { Handler.run(100); most = Math.max(most, over() >>> 24); }
         check(VideoSetupManager.dim == 1 && VideoSetupManager.dims == once + 2 && most <= 1, "and day the same way"); set("fade", 1);
         check(VideoSetupManager.sets == n && VideoSetupManager.mode == 1 && day() == 18 && night() == 6, "the car's own levels are never touched");
         Settings.System.all.put("user_bright", 20); Keeper.open = true; Handler.run(2000); Keeper.open = false; check(Keeper.state.slider.length() == 0, "the slider: nothing moved yet");

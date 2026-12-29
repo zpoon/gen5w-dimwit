@@ -393,13 +393,13 @@ final class Panel extends View {
     /** the waits, the light or dark look, learning and the log */
     private void settings(Canvas c) {
         final float r = wide - 60, x = r - 480;
-        final int dim = prefs.getInt("dim", 60), bright = prefs.getInt("bright", 3), fade = Math.max(0, Math.min(s.pair ? 3 : 2, prefs.getInt("fade", 1)));
+        final int dim = prefs.getInt("dim", 60), bright = prefs.getInt("bright", 3), fade = Math.max(0, Math.min(s.pair ? 3 : 2, prefs.getInt("fade", s.pair ? 3 : 1)));
         rows(c, 98, new String[][] {
             { s.pair ? "Steady day and night look" : null, s.pair ? "Comes with Steady brightness on your car." : s.themeOff ? "Off: you picked a look in the car's settings." : "The light or dark look, on CarPlay and Android Auto too, doesn't flip under a bridge." },
             { s.pair ? "Learn by itself" : null, s.pair ? "Not on your car: it has no curve to learn." : "Set the brightness in the car's settings and the curve moves to match, without asking first." },
             { "Wait to dim", "How long it has to stay dark first." },
             { "Wait to brighten", "Short, so the screen can be read again soon." },
-            { "Fade", s.pair ? "How fast it goes to night. Off: one clean change." : "How fast it gets darker or warmer." },
+            { "Fade", s.pair ? "Off: one clean change. With a fade there may be a short dark blink." : "How fast it gets darker or warmer." },
             { "Sensor log", noted() ? note + "." : "Light and brightness over time. Nothing about where you've been." },
         });
         if (!s.pair) toggle(c, "Steady day and night look", L, r, 109, "theme", s.themeOn);

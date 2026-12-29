@@ -226,7 +226,8 @@ public final class Keeper extends Service {
     private static Steady pace(SharedPreferences p, Steady s) {
         s.dimMs = Math.max(10, Math.min(300, p.getInt("dim", 60))) * 1000L;
         s.brightMs = Math.max(1, Math.min(15, p.getInt("bright", 3))) * 1000L;
-        s.fade = Steady.FADES[Math.max(0, Math.min(2, p.getInt("fade", 1)))];
+        int fade = p.getInt("fade", 1);       // 3, off, is only for the older cars' change to night (off())
+        s.fade = Steady.FADES[fade < 0 || fade > 2 ? 1 : fade];
         return s;
     }
 
@@ -522,9 +523,9 @@ public final class Keeper extends Service {
 
     private static final long[] DOWN = { 12000, 6000, 3000 };
     private static final long LIFT = 1800;
-    // From the frame the veil comes or goes with, until it is seen, the car has some 16 ms more than it needs to change its light
-    // (four videos of Nick's car, 2026-12-29). So 8 ms to go wrong, to the dark side: day without the veil is a flash
-    private static final int BEFORE_NIGHT = 8, BEFORE_DAY = 24, WINDOW = 250;
+    // From the frame the veil comes or goes with, until it is seen, the car has some 16 ms more than it needs to change its light, more
+    // or less (videos of Nick's car, 2026-12-29). Well to the dark side: a flash was seen with 24 ms into the day. A blink is what's left
+    private static final int BEFORE_NIGHT = 0, BEFORE_DAY = 55, WINDOW = 250;
     private long turnAt = -1;            // when the car is to switch to night, under the veil
 
     /**
@@ -550,8 +551,8 @@ public final class Keeper extends Service {
         return true;
     }
 
-    /** no fade: one clean change, after the wait */
-    private static boolean off(SharedPreferences p) { return p.getInt("fade", 1) == 3; }
+    /** no fade: one clean change, after the wait. As it comes: the veil can't be timed to the car well enough to never show (Nick, 2026-12-29) */
+    private static boolean off(SharedPreferences p) { return p.getInt("fade", 3) == 3; }
 
     private static void pause(int ms) { try { Thread.sleep(ms); } catch (InterruptedException e) { } }
 
