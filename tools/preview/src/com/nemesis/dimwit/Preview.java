@@ -110,7 +110,10 @@ public class Preview {
         s.park = false; drag(710, 200, 710, 500); check(Keeper.warmNight(v.getContext()) == 95, "not while driving"); shot("56-older-warmth-driving"); s.park = true;
         tap(710, 584); check(Keeper.warmNight(v.getContext()) == 0, "a tap sets it"); s.warmOn = false; s.light = 600; shot("57-older-warmth-off"); s.warmOn = true; s.light = 2; v.open(0);
         s.clusterMost = 20; shot("55-older-cluster-off"); s.clusterOn = true; p.edit().putInt("clusterNight", 8).commit(); s.day = true; shot("56-older-cluster");
-        tap(1824, 453); check(p.getInt("clusterNight", 0) == 9, "cluster's night level"); p.edit().putBoolean("cluster", true).commit(); tap(1800, 243); check(!p.getBoolean("cluster", true), "cluster's switch");
+        float d8 = 584 - 8 / 20f * 456;
+        drag(740, d8, 740, 584 - 12 / 20f * 456); check(p.getInt("clusterNight", 0) == 12, "the night's level, dragged"); s.park = false; drag(280, 128, 280, 584 - 17 / 20f * 456); check(p.getInt("clusterDay", 0) == 17, "the day's, while driving too, as the car's slider"); s.park = true;
+        s.night = true; s.dimsIn = -1; shot("58-older-night"); s.night = false; p.edit().putBoolean("cluster", true).commit(); tap(1800, 370); check(!p.getBoolean("cluster", true), "its switch"); int d = p.getInt("dim", 0); tap(1824, 470); check(p.getInt("dim", 0) > d, "a longer wait");
+        s.clusterOn = false; drag(740, 400, 740, 200); check(p.getInt("clusterNight", 0) == 12, "nothing to drag without the switch"); s.clusterOn = true;
         s.on = false; shot("54-older-off");
         p.edit().putString("hint", "0:2:55").commit(); Keeper.state = state(2, 55, 55, -1); shot("40-learned");
         s = state(2, 55, 55, -1); s.park = false; Keeper.state = s; shot("41-learned-driving"); Keeper.state = state(2, 55, 55, -1); shot("40-learned");

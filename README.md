@@ -38,7 +38,7 @@ Our best guess: **if your car has rain-sensing wipers, it has the newer sensor.*
 
 This isn't confirmed. The car tells the head unit which kind it has when it starts, but not why, and so far only one car has been checked: a 2023 Ioniq 5 SEL, with no rain-sensing wipers and the older kind.
 
-To find out, open Dimwit's Brightness page. A curve means the newer sensor; no curve, just a list of settings, means the older one. If you have rain-sensing wipers, please open an issue and say which one you see, with your car's model, year and trim.
+To find out, open Dimwit's Brightness page. A curve means the newer sensor; Day, Night and Next day means the older one. If you have rain-sensing wipers, please open an issue and say which one you see, with your car's model, year and trim.
 
 ### Before you rely on it
 

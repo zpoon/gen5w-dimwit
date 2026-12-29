@@ -120,8 +120,7 @@ final class Panel extends View {
             if (page == 0 && !now.toString().equals(curve.toString())) { curve = now; picked = -1; }
         }
         if (page == 2) road(c); else if (page == 3) settings(c);
-        else if (page == 0 && s.pair) pair(c);
-        else { if (page == 1 && s.pair) levels(c); else graph(c); if (page == 0) brightness(c); else warmth(c); }
+        else { if (s.pair) levels(c); else graph(c); if (page == 1) warmth(c); else if (s.pair) pair(c); else brightness(c); }
         c.restore();
     }
 
@@ -251,7 +250,7 @@ final class Panel extends View {
     private void figure(Canvas c, String v, boolean percent, String[] says, float l, boolean alarm) {
         float w = text(c, v, l, 214, 104, INK, Paint.Align.LEFT, false);
         if (percent) text(c, "%", l + w + 10, 214, 44, SOFT, Paint.Align.LEFT, false);
-        for (int i = 0; i < says.length; i++) text(c, says[i], l, 262 + i * 36, 26, i == 0 && alarm ? SUN : SOFT, Paint.Align.LEFT, false);
+        for (int i = 0; i < says.length; i++) text(c, says[i], l, 262 + i * 36, 26, alarm ? SUN : SOFT, Paint.Align.LEFT, false);
     }
 
     private void brightness(Canvas c) {
@@ -286,83 +285,85 @@ final class Panel extends View {
         text(c, "when it's dark outside.", l, 660, 26, SOFT, Paint.Align.LEFT, false);
     }
 
-    /** a car whose light sensor only says day or night, with a brightness for each: no curve, but the jump waits */
+    /** beside the picture, on a car whose light sensor only says day or night: the look is held, and the jump waits */
     private void pair(Canvas c) {
-        final float r = wide - 60;
-        String now = s.road ? "Dark road" : s.on ? s.night ? "Night" : "Day" : "Off";
-        String say = s.road ? "Dark road mode is on." : !s.on ? s.carAuto ? "You picked a mode in the car's settings, so this went off." : "The car switches by itself."
+        final float l = R + 80, r = wide - 60;
+        String now = s.road ? "Dark" : s.on ? s.night ? "Night" : "Day" : "Off";
+        String say = s.road ? "Dark road mode is on." : !s.on ? s.carAuto ? "You picked a mode in the car's settings, so this went off." : "Stops the screen jumping to night under a bridge."
             : Double.isNaN(s.light) ? "Waiting for the car to say day or night." : s.turning ? "Going to night" : s.dimsIn > 0 && !s.night ? "It got darker. Night in " + s.dimsIn + " s if it stays that way." : "Steady";
-        int dim = prefs.getInt("dim", 60), extra = prefs.getInt("extra", 0);
-        boolean may = s.clusterMost > 0, two = s.clusterOn && may;
-        String[][] rows = new String[two ? 6 : 4][];
-        int n = 0;
-        rows[n++] = new String[] { null, s.on || s.road || s.carAuto ? say : "Stops the screen jumping to night under a bridge." };
-        rows[n++] = new String[] { may ? null : "Day and night brightness", !may ? "Not on your car: use the slider in its Display settings, for both."
-            : two && !s.on ? "Waits for Steady brightness to be on." : two ? "Moves the car's own slider, for this screen and the instrument cluster." : "The car has one slider for both. This gives each its own place on it." };
-        if (two) {
-            rows[n++] = new String[] { "By day", "The higher, the less the instrument cluster changes under a bridge." };
-            rows[n++] = new String[] { "At night", "The car's slider sets these too: whichever it is at that moment." };
-        }
-        rows[n++] = new String[] { "Wait to dim", "How long it has to stay dark first. Shorter in Park." };
-        rows[n++] = new String[] { "Extra dim", "Darker than the car goes, only when it's dark outside." };
-        rows(c, 98, rows);
-        toggle(c, "Steady brightness", L, r, 109, "on", s.on);
-        text(c, now, r - 130, 156, 36, s.on || s.road ? SUN : SOFT, Paint.Align.RIGHT, true);
-        if (may) toggle(c, "Day and night brightness", L, r, 207, "cluster", s.clusterOn);
-        if (two) {
-            int[] levels = new int[s.clusterMost];
-            for (int k = 0; k < levels.length; k++) levels[k] = k + 1;
-            int d = prefs.getInt("clusterDay", s.clusterMost), k = prefs.getInt("clusterNight", s.clusterMost);
-            step(c, null, String.valueOf(d), L, r, 319, "clusterDay", levels, d);
-            step(c, null, String.valueOf(k), L, r, 417, "clusterNight", levels, k);
-        }
-        float y = two ? 515 : 319;
-        step(c, null, dim < 120 ? dim + " s" : dim / 60 + " min", L, r, y, "dim", DIMS, dim);
-        step(c, null, extra == 0 ? "Off" : extra + "%", L, r, y + 98, "extra", Shade.EXTRA, extra);
+        int dim = toDim(), extra = prefs.getInt("extra", 0);
+        toggle(c, "Steady brightness", l, r, 24, "on", s.on);
+        figure(c, now, false, wrap(say), l, s.on && s.dimsIn > 0 && !s.night);
+        float y = 334;
+        if (s.clusterMost > 0) { toggle(c, "Day and night levels", l, r, y, "cluster", s.clusterOn); y += 100; }
+        step(c, "Wait to dim", waits(dim), l, r, y, "dim", DIMS, dim);
+        step(c, "Extra dim", extra == 0 ? "Off" : extra + "%", l, r, y + 100, "extra", Shade.EXTRA, extra);
+        text(c, "Darker than the car goes, at night.", l, y + 212, 26, SOFT, Paint.Align.LEFT, false);
     }
+    private int toDim() { return prefs.getInt("dim", 60); }
+    private static String waits(int dim) { return dim < 120 ? dim + " s" : dim / 60 + " min"; }
 
-    // warmth on a car that only says day or night: a level for each, dragged up or down
+    // On a car that only says day or night, brightness (the car's own slider) and warmth are a level for each, dragged up or down
+    // on a picture of a day, a night and the next day
+    private static final float WAIT = 110;
     private int held = -1;             // the level while it's dragged
     private boolean heldDay;           // which
     private float heldOff;
-    private int warmOf(boolean day) { return held >= 0 && heldDay == day ? held : day ? Keeper.warmDay(getContext()) : Keeper.warmNight(getContext()); }
+    private int most() { return page == 1 ? 100 : s.clusterMost; }
+    private boolean mine() { return page == 1 || s.clusterOn && s.clusterMost > 0; }     // there are levels to drag
+    private int levelOf(boolean day) {
+        return held >= 0 && heldDay == day ? held : page == 1 ? day ? Keeper.warmDay(getContext()) : Keeper.warmNight(getContext())
+            : Math.min(s.clusterMost, prefs.getInt(day ? "clusterDay" : "clusterNight", s.clusterMost));
+    }
     private float edge(boolean first) { return first ? L + (R - L) * 0.27f : R - (R - L) * 0.27f; }
 
-    private void warmTo(float ey) {
-        held = Math.max(0, Math.min(100, Math.round((B - (ey + heldOff)) / (B - T) * 20) * 5));
-        Keeper.show(100 - held, true);
+    private void holdAt(float ey) {
+        double v = (B - (ey + heldOff)) / (B - T) * most();
+        held = page == 1 ? Math.max(0, Math.min(100, (int) Math.round(v / 5) * 5)) : Math.max(1, Math.min(s.clusterMost, (int) Math.round(v)));
+        if (page == 1) Keeper.show(100 - held, true);
     }
-    private void warmDone() { if (held >= 0) { set(heldDay ? "warmDay" : "warmNight", held); held = -1; } }
+    private void letGo() { if (held >= 0) { set(page == 1 ? heldDay ? "warmDay" : "warmNight" : heldDay ? "clusterDay" : "clusterNight", held); held = -1; } }
 
     private void levels(Canvas c) {
-        final float a = edge(true), b = edge(false), m = (a + b) / 2, d1 = (L + a) / 2, d2 = (b + R) / 2, slope = 26;
-        int v = warmOf(false), w = warmOf(true);
-        float y = B - v / 100f * (B - T), z = B - w / 100f * (B - T);
+        boolean warm = page == 1, mine = mine(), on = warm ? s.warmOn : mine && s.on, waits = !warm && s.on;
+        final float a = edge(true), b = edge(false), slope = 26, d1 = (L + a) / 2, d2 = (b + R) / 2;
+        int v = mine ? levelOf(false) : 0, w = mine ? levelOf(true) : 0;
+        float y = B - (mine ? v / (float) most() : 0.45f) * (B - T), z = B - (mine ? w / (float) most() : 0.8f) * (B - T);
+        // where it goes to night: at the edge, or with Steady brightness once it has stayed dark for the wait
+        float n0 = waits ? a + WAIT : a - slope, n1 = n0 + 2 * slope, n2 = b - slope, n3 = b + slope, m = warm ? (a + b) / 2 : (n1 + n2) / 2;
+        int ink = !on ? SOFT : warm ? EMBER : SUN;
         round(c, L, T, a, B, 0, 0xFF171B22); round(c, b, T, R, B, 0, 0xFF171B22);
-        for (int i = 0; i <= 4; i++) {
+        for (int i = 0; i <= 4 && mine; i++) {
             float g = B - i * (B - T) / 4;
             p.setColor(LINE); c.drawRect(L - 8, g - 1, L, g + 1, p);
-            text(c, i * 25 + "%", L - 16, g + 9, 24, SOFT, Paint.Align.RIGHT, false);
+            text(c, warm ? i * 25 + "%" : String.valueOf(Math.round(i * most() / 4f)), L - 16, g + 9, 24, SOFT, Paint.Align.RIGHT, false);
         }
-        line.reset(); line.moveTo(L, z); line.lineTo(a - slope, z); line.lineTo(a + slope, y); line.lineTo(b - slope, y); line.lineTo(b + slope, z); line.lineTo(R, z);
-        fill.reset(); fill.moveTo(L, B); fill.lineTo(L, z); fill.lineTo(a - slope, z); fill.lineTo(a + slope, y); fill.lineTo(b - slope, y); fill.lineTo(b + slope, z); fill.lineTo(R, z); fill.lineTo(R, B); fill.close();
-        p.setStyle(Paint.Style.FILL); p.setColor(s.warmOn ? 0x55FF9A5C : 0x33BDBBB4); c.drawPath(fill, p);
-        p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(5); p.setColor(s.warmOn ? EMBER : SOFT); c.drawPath(line, p);
+        fill.reset(); fill.moveTo(L, B); fill.lineTo(L, z); fill.lineTo(n0, z); fill.lineTo(n1, y); fill.lineTo(n2, y); fill.lineTo(n3, z); fill.lineTo(R, z); fill.lineTo(R, B); fill.close();
+        p.setStyle(Paint.Style.FILL); p.setColor(ink & 0xFFFFFF | (on ? 0x44000000 : 0x26000000)); c.drawPath(fill, p);
+        line.reset(); line.moveTo(L, z); line.lineTo(n0, z); line.lineTo(n1, y); line.lineTo(n2, y); line.lineTo(n3, z); line.lineTo(R, z);
+        p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(5); p.setColor(ink); c.drawPath(line, p);
         p.setStyle(Paint.Style.FILL);
-        handle(c, d1, z, w); handle(c, m, y, v);
-        if (w <= 65) sun(c, d2, T + 80);
-        boolean known = !Double.isNaN(s.light), dark = known && s.light <= 12;
+        if (z > T + 140) sun(c, d2, T + 80); else if (!mine) sun(c, d2, B - 80);
+        if (waits) {
+            boolean counts = s.dimsIn > 0 && !s.night;
+            p.setColor(counts ? SUN : SOFT); c.drawRect(a, B - 62, a + 3, B - 6, p); c.drawRect(n0 - 3, B - 62, n0, B - 6, p);
+            text(c, counts ? s.dimsIn + " s" : waits(toDim()), (a + n0) / 2, B - 24, 28, INK, Paint.Align.CENTER, counts);
+        }
+        if (mine) { handle(c, d1, z, warm && w == 0 ? "None" : warm ? w + "%" : String.valueOf(w), ink); handle(c, m, y, warm && v == 0 ? "None" : warm ? v + "%" : String.valueOf(v), ink); }
+        boolean known = !Double.isNaN(s.light), dark = known && (waits ? s.night : s.light <= 12);
         text(c, known && !dark ? "Day, now" : "Day", d1, B + 48, 26, known && !dark ? INK : SOFT, Paint.Align.CENTER, known && !dark);
         text(c, dark ? "Night, now" : "Night", m, B + 48, 26, dark ? INK : SOFT, Paint.Align.CENTER, dark);
         text(c, "Next day", d2, B + 48, 26, SOFT, Paint.Align.CENTER, false);
-        text(c, !parked() ? "Your car says only day or night, so there's one warmth for each." : s.warmOn ? "Drag either up or down. The whole screen shows it while you do."
-            : "Drag either up or down. Switch Warmth on to see it.", L, 684, 26, SOFT, Paint.Align.LEFT, false);
+        text(c, warm ? !parked() ? "Your car says only day or night, so there's one warmth for each." : on ? "Drag either up or down. The whole screen shows it while you do."
+                : "Drag either up or down. Switch Warmth on to see it."
+            : !mine ? s.clusterMost > 0 ? "One slider in the car sets both. Switch on Day and night levels for one each." : "The slider in the car's Display settings sets both."
+            : !s.on ? "These wait for Steady brightness to be on." : "Drag either up or down, for this screen and the instrument cluster.", L, 684, 26, SOFT, Paint.Align.LEFT, false);
     }
 
-    private void handle(Canvas c, float x, float y, int v) {
+    private void handle(Canvas c, float x, float y, String v, int ink) {
         p.setColor(BG); c.drawCircle(x, y, 27, p);
-        p.setColor(s.warmOn ? EMBER : SOFT); c.drawCircle(x, y, 21, p);
-        text(c, v == 0 ? "None" : v + "%", x, v > 82 ? y + 74 : y - 44, 40, INK, Paint.Align.CENTER, true);
+        p.setColor(ink); c.drawCircle(x, y, 21, p);
+        text(c, v, x, y < T + 82 ? y + 74 : y - 44, 40, INK, Paint.Align.CENTER, true);
     }
 
     private void sun(Canvas c, float x, float y) {
@@ -382,7 +383,7 @@ final class Panel extends View {
         figure(c, is ? String.valueOf(Math.round(s.warmth)) : s.warmOn ? "–" : "Off", is, warmSays(), l, s.warmOn && !s.cameraKnown);
         boolean over = prefs.getBoolean("overPhone", true);
         if (s.warmOn && s.cameraKnown) button(c, "Try it for 30 s", l, 300, r, 372, false, new Tap() { public void go() {
-            Keeper.show(s.pair ? 100 - Math.max(warmOf(false), warmOf(true)) : Math.min(40, curve.level(0)), true, 30000);   // at least 60 % warm, to see it in daylight, over CarPlay too
+            Keeper.show(s.pair ? 100 - Math.max(levelOf(false), levelOf(true)) : Math.min(40, curve.level(0)), true, 30000);   // at least 60 % warm, to see it in daylight, over CarPlay too
         } });
         toggle(c, "Over CarPlay and", l, r, 412, "overPhone", over);
         text(c, "Android Auto", l, 495, 30, INK, Paint.Align.LEFT, true);
@@ -507,15 +508,15 @@ final class Panel extends View {
             case MotionEvent.ACTION_DOWN: {
                 downX = ex; downY = ey; moved = false; pressed = null;
                 for (Hit h : hits) if (ex >= h.l && ex <= h.r && ey >= h.t && ey <= h.b) pressed = h;
-                if (pressed == null && parked() && page == 1 && s.pair) {
+                if (pressed == null && s.pair && page < 2 && mine() && (parked() || page == 0)) {   // brightness as the car's own slider: at any time
                     if (ex < L || ex > R || ey < T - 30 || ey > B + 20) break;
                     heldDay = ex < edge(true) || ex > edge(false);
-                    float at = B - warmOf(heldDay) / 100f * (B - T);
+                    float at = B - levelOf(heldDay) / (float) most() * (B - T);
                     heldOff = Math.abs(ey - at) < 62 ? at - ey : 0;   // taken hold of, it stays where it is; a tap elsewhere brings it there
-                    warmTo(ey);
+                    holdAt(ey);
                     break;
                 }
-                if (pressed != null || !parked() || page > 1 || page == 0 && s.pair) break;
+                if (pressed != null || !parked() || page > 1 || s.pair) break;
                 // the nearest point within a fingertip; the picked one first when two are close
                 double best = 62;
                 int at = -1;
@@ -529,7 +530,7 @@ final class Panel extends View {
             }
             case MotionEvent.ACTION_MOVE:
                 if (Math.hypot(ex - downX, ey - downY) > 10) moved = true;
-                if (held >= 0) warmTo(ey);
+                if (held >= 0) holdAt(ey);
                 if (dragging && moved) {
                     // without this a finger's own width would throw the point down as it's taken hold of
                     curve.move(picked, lightAt(Math.max(L, Math.min(R, ex + offX))), seen((B - (ey + offY)) / (B - T) * 100));
@@ -542,11 +543,11 @@ final class Panel extends View {
                     Hit h = pressed; pressed = null;
                     if (in(h, ex, ey)) { playSoundEffect(SoundEffectConstants.CLICK); h.tap.go(); }
                 } else if (held >= 0) {
-                    warmDone();
+                    letGo();
                 } else if (dragging) {
                     dragging = false;
                     if (moved) save();
-                } else if (!moved && parked() && page < 2 && !(page == 0 && s.pair) && ex >= L && ex <= R && ey >= T - 20 && ey <= B + 10) {
+                } else if (!moved && parked() && page < 2 && !s.pair && ex >= L && ex <= R && ey >= T - 20 && ey <= B + 10) {
                     if (picked >= 0) picked = -1;       // a tap beside it lets go of it first
                     else {
                         int i = curve.add(lightAt(ex));
@@ -556,7 +557,7 @@ final class Panel extends View {
                 }
                 break;
             default:
-                warmDone();
+                letGo();
                 if (dragging) { dragging = false; save(); }
                 pressed = null;
         }
@@ -568,7 +569,7 @@ final class Panel extends View {
     private static boolean in(Hit h, float x, float y) { return x >= h.l - 20 && x <= h.r + 20 && y >= h.t - 20 && y <= h.b + 20; }
 
     /** leaving the screen in the middle of a drag */
-    void settle() { warmDone(); if (dragging) { dragging = false; save(); } }
+    void settle() { letGo(); if (dragging) { dragging = false; save(); } }
 
     private void set(String key, int v) { prefs.edit().putInt(key, v).commit(); Keeper.changed(); }
 
