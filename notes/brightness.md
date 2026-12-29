@@ -48,4 +48,4 @@ Read from US Ioniq 5 firmware 260903 (method names checked on the six US builds 
 - Nor the body control service's `onLampStatusChanged` (beta.24): all zeros in full light, in shadow and covered.
 - The whole look (beta.25's shadow test, taken out again; in git at 11841ef): some 270 plain values of six services and what three of them announce, in full light, in shadow and in full light again. Only three differed, all running times. So the car doesn't tell its head unit of this step in anything we may read, and nothing can answer to it. No dusk brightness.
 - The slider does dim the cluster in full light (Nick). So the full step to night, which is told, could be made up for in part (day lower on the slider, up to 20 at the dark signal, the veil taking it off the center screen), but the step in shadow would show more, as day would be lower on the slider. Not done: shade is what bothers him.
-- Not known: with the headlight switch not on AUTO, does the cluster still dim in shadow?
+- With the headlight switch off AUTO it still dims in shadow, the headlights staying off (Nick): it goes by the sensor, not by the lights.
