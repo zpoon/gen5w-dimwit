@@ -434,8 +434,9 @@ public final class Keeper extends Service {
         if (had[2] < 0 && !note(had[0], had[1], is)) return;
         // Changed by somebody else: the owner, in the car's settings, and then theirs stays. Not in the first minute and a half, when the car sets its own again
         if (lookSet > 0 && is != lookSet && now > 90000 && now - lookAt > 5000) {
+            boolean was = p.getBoolean("on", false);
             SharedPreferences.Editor e = p.edit().putBoolean("theme", false).putBoolean("themeOff", true);
-            if (pair) e.putBoolean("on", false).putBoolean("carAuto", p.getBoolean("on", false));
+            if (pair) e.putBoolean("on", false).putBoolean("carAuto", was);
             e.commit();
             road = false;
             note(had[0], had[1], -1);
