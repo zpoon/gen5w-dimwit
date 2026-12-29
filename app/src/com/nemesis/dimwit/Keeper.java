@@ -455,11 +455,12 @@ public final class Keeper extends Service {
     private volatile boolean overPhone = true;
 
     // The instrument cluster jumps by itself, and nothing holds it. But at its highest level its night is nearly its day (Nick's car,
-    // 2026-12-29). So while day is held its level is at its highest, and once it's really night it steps down to the owner's.
+    // 2026-12-29). So while day is held its level is high, and once it's really night it steps down to the owner's for the night.
+    // On his car this is also the car's one brightness slider (Display settings), for the center screen too: day and night are the
+    // same slider with night some way below. So these are two places for it, "clusterDay" and "clusterNight"; what it was goes back.
     private int most = -1, clusterSent = -1, clusterSeen = -1;
     private long clusterAt, clusterOdd = -1, clusterFlip = -100000;   // ours sent, another level first seen, the car went to day or night
     private Boolean clusterDay;
-    private boolean clusterTheirs;       // set by hand by day: left alone until the next night
 
     /** true while it steps down */
     private boolean cluster(SharedPreferences p, long now, boolean gone) {
@@ -468,16 +469,16 @@ public final class Keeper extends Service {
         boolean on = p.getBoolean("cluster", false) && p.getBoolean("on", false) && most > 0;
         if (!on) {
             if (had[3] >= 1 && screen.cluster(had[3])) note(had[0], had[1], had[2], -1);
-            clusterSent = clusterSeen = -1; clusterOdd = -1; clusterTheirs = false;
+            clusterSent = clusterSeen = -1; clusterOdd = -1;
             return false;
         }
         int is = screen.cluster();
         if (is < 0) return false;
         if (had[3] < 1) {     // their level, before anything is changed
             if (!note(had[0], had[1], had[2], is)) return false;
-            p.edit().putInt("clusterNight", is).commit();
+            if (!p.contains("clusterNight")) p.edit().putInt("clusterNight", is).commit();
         }
-        int mine = Math.max(1, Math.min(most, p.getInt("clusterNight", had[3])));
+        int bright = Math.max(1, Math.min(most, p.getInt("clusterDay", most))), mine = Math.max(1, Math.min(most, p.getInt("clusterNight", had[3])));
         if (day != null && !day.equals(clusterDay)) { if (clusterDay != null) clusterFlip = now; clusterDay = day; }
         // Another level than ours, for 3 s: the owner's. Not one the car made of ours (one off, right after), nor one that came
         // with its own change to day or night, if it keeps a level for each: then ours is sent again
@@ -487,22 +488,20 @@ public final class Keeper extends Service {
             boolean ours = clusterOdd - clusterAt < 3000 && Math.abs(is - clusterSent) == 1;
             if (!ours) {
                 if (Math.abs(clusterOdd - clusterFlip) >= 5000) {
-                    mine = is; clusterTheirs = lookSet == 1;
-                    p.edit().putInt("clusterNight", is).commit();
+                    boolean night = lookSet == 2;      // the owner's own hand on the slider: for the one it's in now
+                    if (night) mine = is; else bright = is;
+                    p.edit().putInt(night ? "clusterNight" : "clusterDay", is).commit();
                 }
                 clusterSent = is;
             }
             clusterSeen = is; clusterOdd = -1;
         }
-        if (mine != had[3]) note(had[0], had[1], had[2], mine);
         if (lookSet < 1) return false;
         boolean dark = lookSet == 2 || turnAt >= 0;
-        if (dark) clusterTheirs = false;
-        else if (clusterTheirs) return false;
-        int goal = dark ? mine : most, from = clusterSent > 0 ? clusterSent : is;
+        int goal = dark ? mine : bright, from = clusterSent > 0 ? clusterSent : is;
         if (goal == from) { clusterSent = from; return false; }
         if (goal < from) {
-            long each = DOWN[Math.max(0, Math.min(2, p.getInt("fade", 1)))] / Math.max(1, most - mine);
+            long each = DOWN[Math.max(0, Math.min(2, p.getInt("fade", 1)))] / Math.max(1, Math.abs(bright - mine));
             if (now - clusterAt < each) return true;
             goal = from - 1;
         }

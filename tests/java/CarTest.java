@@ -110,6 +110,7 @@ public class CarTest {
     }
 
     static int lv() { return com.hkmc.micom.VehicleInfoManager.level; }
+    static int pi(String k) { return Keeper.prefs(new Context()).getInt(k, 0); }
     static void clusters() {
         VideoSetupManager.dim = 0; VideoSetupManager.bright = true; on(false); Handler.run(2000); set("cluster", true); on(true); Handler.run(8000);
         check(lv() == 8 && Keeper.state.clusterMost < 1, "cluster: a car that lets no app set it: nothing");
@@ -124,9 +125,12 @@ public class CarTest {
         com.hkmc.micom.VehicleInfoManager.level = 5; Handler.run(6000); check(lv() == 5 && Keeper.prefs(new Context()).getInt("clusterNight", 0) == 5, "cluster: set by hand at night: that's the level now");
         set("clusterNight", 6); Handler.run(3000); check(lv() == 6, "cluster: and from the app");
         VideoSetupManager.bright = true; Handler.run(6000); check(lv() == 20, "cluster: day, up at once");
-        com.hkmc.micom.VehicleInfoManager.level = 10; Handler.run(9000); check(lv() == 10, "cluster: set by hand by day: not fought over");
-        set("cluster", false); check(lv() == 10 && Keeper.line(f("taken")).split(",").length == 3, "cluster off: their level");
-        set("cluster", true); Handler.run(2000); check(lv() == 20, "on again"); on(false); Handler.run(2000); check(lv() == 10 && !f("taken").exists(), "steady brightness off: theirs too");
+        com.hkmc.micom.VehicleInfoManager.level = 10; Handler.run(9000); check(lv() == 10 && pi("clusterDay") == 10 && pi("clusterNight") == 6, "slider moved by hand by day: that's day now, night stays 6");
+        VideoSetupManager.bright = false; Handler.run(100000); check(lv() == 6, "night: 6"); VideoSetupManager.bright = true; Handler.run(9000); check(lv() == 10, "and day: 10");
+        set("clusterDay", 20); Handler.run(3000); check(lv() == 20, "day set from the app");
+        set("cluster", false); check(lv() == 8 && Keeper.line(f("taken")).split(",").length == 3, "off: the slider where it was before all this");
+        set("cluster", true); Handler.run(2000); check(lv() == 20, "on again"); on(false); Handler.run(2000); check(lv() == 8 && !f("taken").exists() && pi("clusterNight") == 6, "steady brightness off: the same, and our two are kept");
+        set("clusterNight", 8);
         com.hkmc.micom.VehicleInfoManager.level = 8; on(true); Handler.run(9000); check(lv() == 20, "cluster: day again");
         VideoSetupManager.bright = false; com.hkmc.micom.VehicleInfoManager.level = 4; Handler.run(12000);
         check(lv() == 20 && Keeper.prefs(new Context()).getInt("clusterNight", 0) == 8, "cluster: a car with a level for each: under a bridge ours again, theirs not lost");

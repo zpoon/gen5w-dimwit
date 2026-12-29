@@ -28,7 +28,7 @@ Curves can only be changed in Park.
 | Car | Expected |
 |---|---|
 | Gen5W with the newer light sensor (probably trims with rain-sensing wipers) | Everything should work |
-| Gen5W with one brightness for day and one for night (probably trims without them; a US 2023 Ioniq 5 SEL is one) | No curve, as its sensor only says day or night. Dimwit keeps it from jumping to night under a bridge, and fades the change; the two levels are set in the car. The instrument cluster still switches by itself; "Steady cluster" makes that jump small on cars that let apps set its light level |
+| Gen5W with one brightness for day and one for night (probably trims without them; a US 2023 Ioniq 5 SEL is one) | No curve, as its sensor only says day or night. Dimwit keeps it from jumping to night under a bridge, and fades the change; "Day and night brightness" gives each its own place on the car's one brightness slider. The instrument cluster still switches by itself, but a high day brightness makes that jump small |
 | Genesis | Unknown |
 | ccNC, Display Audio | Not supported |
 

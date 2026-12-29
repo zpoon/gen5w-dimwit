@@ -292,31 +292,32 @@ final class Panel extends View {
         String say = s.road ? "Dark road mode is on." : !s.on ? s.carAuto ? "You picked a mode in the car's settings, so this went off." : "The car switches by itself."
             : Double.isNaN(s.light) ? "Waiting for the car to say day or night." : s.turning ? "Going to night" : s.dimsIn > 0 && !s.night ? "It got darker. Night in " + s.dimsIn + " s if it stays that way." : "Steady";
         int dim = prefs.getInt("dim", 60), extra = prefs.getInt("extra", 0);
-        final boolean cluster = s.clusterOn && s.clusterMost > 0;
-        rows(c, 98, new String[][] {
-            { null, "Your car has one brightness for day and one for night. This stops it jumping to night under a bridge." },
-            { "Now", say },
-            { "How bright", s.slider.length() > 0 ? "Follows the slider in the car's Display settings, day and night. What moved last:" : "Set with the slider in the car's Display settings, for day and night alike." },
-            { "Wait to dim", "How long it has to stay dark first. Shorter in Park." },
-            { "Extra dim", "Darker than the car goes, only when it's dark outside." },
-            { "Steady cluster", s.clusterMost < 1 ? "Not on your car: it doesn't let apps set the cluster's light." : cluster ? "Bright by day, then fades to this level at night. May change the button lights too."
-                : "Makes the instrument cluster's own jump small." },
-        });
+        boolean may = s.clusterMost > 0, two = s.clusterOn && may;
+        String[][] rows = new String[two ? 6 : 4][];
+        int n = 0;
+        rows[n++] = new String[] { null, s.on || s.road || s.carAuto ? say : "Stops the screen jumping to night under a bridge." };
+        rows[n++] = new String[] { may ? null : "Day and night brightness", !may ? "Not on your car: use the slider in its Display settings, for both."
+            : two && !s.on ? "Waits for Steady brightness to be on." : two ? "Moves the car's own slider, for this screen and the instrument cluster." : "The car has one slider for both. This gives each its own place on it." };
+        if (two) {
+            rows[n++] = new String[] { "By day", "The higher, the less the instrument cluster changes under a bridge." };
+            rows[n++] = new String[] { "At night", "The car's slider sets these too: whichever it is at that moment." };
+        }
+        rows[n++] = new String[] { "Wait to dim", "How long it has to stay dark first. Shorter in Park." };
+        rows[n++] = new String[] { "Extra dim", "Darker than the car goes, only when it's dark outside." };
+        rows(c, 98, rows);
         toggle(c, "Steady brightness", L, r, 109, "on", s.on);
-        text(c, now, r, 260, 36, s.on || s.road ? SUN : SOFT, Paint.Align.RIGHT, true);
-        if (s.slider.length() > 0) text(c, s.slider, r, 356, 30, INK, Paint.Align.RIGHT, true);
-        step(c, null, dim < 120 ? dim + " s" : dim / 60 + " min", L, r, 417, "dim", DIMS, dim);
-        step(c, null, extra == 0 ? "Off" : extra + "%", L, r, 515, "extra", Shade.EXTRA, extra);
-        if (s.clusterMost < 1) return;
-        final float t = cluster ? r - 264 : r;
-        round(c, t - 104, 623, t, 675, 26, cluster ? SUN : 0xFF4A505C);
-        p.setColor(cluster ? ON_SUN : INK); c.drawCircle(cluster ? t - 26 : t - 78, 649, 19, p);
-        hit(t - 130, 613, t, 685, new Tap() { public void go() { prefs.edit().putBoolean("cluster", !s.clusterOn).commit(); Keeper.changed(); } });
-        if (!cluster) return;
-        int[] levels = new int[s.clusterMost];
-        for (int k = 0; k < levels.length; k++) levels[k] = k + 1;
-        int night = prefs.getInt("clusterNight", s.clusterMost);
-        step(c, null, String.valueOf(night), L, r, 613, "clusterNight", levels, night);
+        text(c, now, r - 130, 156, 36, s.on || s.road ? SUN : SOFT, Paint.Align.RIGHT, true);
+        if (may) toggle(c, "Day and night brightness", L, r, 207, "cluster", s.clusterOn);
+        if (two) {
+            int[] levels = new int[s.clusterMost];
+            for (int k = 0; k < levels.length; k++) levels[k] = k + 1;
+            int d = prefs.getInt("clusterDay", s.clusterMost), k = prefs.getInt("clusterNight", s.clusterMost);
+            step(c, null, String.valueOf(d), L, r, 319, "clusterDay", levels, d);
+            step(c, null, String.valueOf(k), L, r, 417, "clusterNight", levels, k);
+        }
+        float y = two ? 515 : 319;
+        step(c, null, dim < 120 ? dim + " s" : dim / 60 + " min", L, r, y, "dim", DIMS, dim);
+        step(c, null, extra == 0 ? "Off" : extra + "%", L, r, y + 98, "extra", Shade.EXTRA, extra);
     }
 
     private void warmth(Canvas c) {
