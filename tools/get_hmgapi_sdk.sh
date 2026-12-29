@@ -24,7 +24,7 @@ V=${PIN% *} SUM=${PIN#* }
 mkdir -p "$D"; D=$(cd "$D" && pwd)
 Z=$D/hmgapi-mod-sdk-$V.zip
 if [ ! -f "$Z" ] || ! echo "$SUM  $Z" | sha256sum -c - >/dev/null 2>&1; then
-    curl -fsSL -o "$Z" "https://github.com/$REPO/releases/download/v$V/hmgapi-mod-sdk-$V.zip"
+    curl -fsSL --retry 5 --retry-all-errors -o "$Z" "https://github.com/$REPO/releases/download/v$V/hmgapi-mod-sdk-$V.zip"
 fi
 echo "$SUM  $Z" | sha256sum -c - >/dev/null 2>&1 || { rm -f "$Z"; echo "the SDK zip isn't the one hmgapi-sdk.json pins ($V)" >&2; exit 1; }
 S=$D/sdk-$V
