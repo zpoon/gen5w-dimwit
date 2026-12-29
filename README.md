@@ -23,12 +23,12 @@ dims when it has really been dark for a while (a minute, unless you choose other
 
 Curves can only be changed in Park.
 
-**Being tested; not confirmed on a car yet.** No car model is ruled out, as the car itself says what it has:
+**Experimental: tried on two cars so far, and the starting curve still needs tuning.** No car model is ruled out, as the car itself says what it has:
 
 | Car | Expected |
 |---|---|
 | Gen5W with the newer light sensor (probably trims with rain-sensing wipers; a Kia EV6 with them is one) | Everything should work, and the curve sets the instrument cluster too (seen on that EV6); not yet tried on a drive |
-| Gen5W with one brightness for day and one for night (probably trims without them; a US 2023 Ioniq 5 SEL is one) | No curve, as its sensor only says day or night. Dimwit keeps it from jumping to night under a bridge, then changes in one go, or with a fade if you like; "Day and night brightness" gives each its own place on the car's one brightness slider. The instrument cluster still switches by itself, but a high day brightness makes that jump small |
+| Gen5W with one brightness for day and one for night (probably trims without them; a US 2023 Ioniq 5 SEL is one) | No curve, as its sensor only says day or night. Dimwit keeps it from jumping to night under a bridge, then changes in one go, or with a fade if you like; "Day and night levels" gives each its own place on the car's one brightness slider. The instrument cluster still switches by itself, but a high day brightness makes that jump small |
 | Genesis | Unknown |
 | ccNC, Display Audio | Not supported |
 
