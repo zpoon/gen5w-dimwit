@@ -103,9 +103,9 @@ public class Preview {
         v.height = 625; shot("33-with-top-bar"); v.height = 720;
         tap(200, 60); check(v.page == 0 && !v.shown().warm, "and back to Brightness");
         p.edit().putInt("which", 0).putBoolean("on", true).commit(); v.which = 0; v.open(0);
-        s = state(600, -1, Double.NaN, -1); s.pair = s.setup = true; s.both = 18 << 8 | 6; s.raw = 812; s.trouble = "x"; Keeper.state = s; shot("50-setup");
-        s.setting = true; s.lo = 255; s.hi = 0; shot("51-setup-started"); s.lo = 0; s.hi = 20; shot("52-setup-seen");
-        s = state(600, 97, 97, -1); s.pair = true; Keeper.state = s; shot("53-older-car"); s.guess = true; shot("54-no-readings");
+        s = state(300, -1, Double.NaN, -1); s.pair = s.guess = true; s.both = 5 << 8 | 5; Keeper.state = s; shot("50-older-day");
+        s = state(2, -1, Double.NaN, 42); s.pair = s.guess = true; s.both = 5 << 8 | 5; Keeper.state = s; shot("51-older-bridge"); v.open(2); shot("52-older-road"); v.open(3); shot("53-older-settings"); v.open(0);
+        s.on = false; shot("54-older-off");
         p.edit().putString("hint", "0:2:55").commit(); Keeper.state = state(2, 55, 55, -1); shot("40-learned");
         s = state(2, 55, 55, -1); s.park = false; Keeper.state = s; shot("41-learned-driving"); Keeper.state = state(2, 55, 55, -1); shot("40-learned");
         tap(1450, 314); shot("42-kept"); check(Math.abs(v.shown().level(2) - 55) < 0.6 && Keeper.hint(v.getContext()) == null, "Keep it: the curve on the screen moved too");

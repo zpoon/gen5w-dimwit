@@ -77,29 +77,24 @@ public class CarTest {
     /** a car with the older sensor: a level for day and one for night, and a jump between them */
     static void older() {
         on(false); VideoSetupManager.light = false; VideoSetupManager.dayLevel = 18; VideoSetupManager.nightLevel = 6; VideoSetupManager.mode = 1; Keeper.prefs(new Context()).edit().putString("curve0", "").commit();
-        on(true); sensor(1000, 10);
-        check(Keeper.state.setup && Keeper.state.supported && day() == 18 && night() == 6 && !f("taken").exists(), "older car: asks for its setup, touches nothing");
-        Keeper.setup(true); Handler.run(2000); VideoSetupManager.nightLevel = 0; Handler.run(3000); VideoSetupManager.nightLevel = 20; Handler.run(3000);
-        check(Keeper.state.lo == 0 && Keeper.state.hi == 20, "sees the slider's ends");
-        Keeper.setup(false); Handler.run(8000);
-        check(Keeper.prefs(new Context()).getInt("hi", 0) == 20 && "3,4614,-1".equals(Keeper.line(f("taken"))), "done: the levels from before are what's kept: " + Keeper.line(f("taken")));
-        int d = day();
-        check(d >= 19 && night() == d && VideoSetupManager.mode == 1, "day: both levels by the curve, so the car's jump changes nothing");
-        int n = VideoSetupManager.sets; for (int i = 0; i < 10; i++) { VideoSetupManager.bright = false; sensor(258, 5); VideoSetupManager.bright = true; sensor(1000, 8); }
-        check(VideoSetupManager.sets == n, "ten bridges: not one command");
-        VideoSetupManager.bright = false; sensor(258, 120); check(day() == night() && day() >= 5 && day() <= 8, "night: both down (" + day() + " of 20)");
-        VideoSetupManager.nightLevel = 12; Handler.run(5000); check(Keeper.state.held && day() == 12 && night() == 12, "moved by hand: kept, for both");
-        Keeper.changed(); Handler.run(9000); press(); check(Keeper.state.road && day() <= 2, "dark road"); press(); Keeper.answer(new Context(), false);
-        on(false); Handler.run(2000); check(day() == 18 && night() == 6 && !f("taken").exists(), "off: the car's own two levels are back");
-        int[] w = Restore.was("3,4614,-1"); check(w[0] == 3 && w[1] >> 8 == 18 && (w[1] & 255) == 6, "Restore reads them");
-        // and one whose light sensor says nothing
-        stop(); ClusterManager.last = 0; VideoSetupManager.bright = true; start(); on(true); Handler.run(30000); check(day() == 18, "no readings: waits a minute");
-        Handler.run(45000); check(Keeper.state.guess && day() >= 17 && night() == day(), "then goes by the car's day and night");
-        n = VideoSetupManager.sets; VideoSetupManager.bright = false; Handler.run(20000); VideoSetupManager.bright = true; Handler.run(20000); check(VideoSetupManager.sets == n, "and waits out its flips too");
-        VideoSetupManager.bright = false; Handler.run(120000); check(day() < 9, "night by the car's word: down"); on(false); Handler.run(2000);
-        stop(); Keeper.prefs(new Context()).edit().putBoolean("lit", false).commit(); start(); on(true); VideoSetupManager.bright = true; sensor(0, 90);
-        check(Keeper.state.guess && day() >= 17, "a sensor that only ever says 0 doesn't make it night all day");
-        sensor(700, 10); sensor(0, 1); check(!Keeper.state.guess && Keeper.state.light == 0, "once it has said anything else, 0 is dark"); on(false); Handler.run(2000);
+        int n = VideoSetupManager.sets; VideoSetupManager.dim = 0;
+        // as Nick's: the sensor says 0 whatever the light, the car says day or night
+        stop(); ClusterManager.last = 0; Keeper.prefs(new Context()).edit().putBoolean("lit", false).commit(); start(); on(true); sensor(0, 8);
+        check(Keeper.state.pair && Keeper.state.supported && VideoSetupManager.dim == 1 && f("taken").exists(), "older car: held in day within seconds, though the sensor says 0");
+        int m = VideoSetupManager.dims;
+        for (int i = 0; i < 10; i++) { VideoSetupManager.bright = false; Handler.run(20000); VideoSetupManager.bright = true; Handler.run(8000); }
+        check(VideoSetupManager.dims == m, "ten bridges: it stays in day");
+        VideoSetupManager.bright = false; Handler.run(20000); check(Keeper.state.dimsIn > 0, "says when it will be night (" + Keeper.state.dimsIn + " s)");
+        Handler.run(50000); check(VideoSetupManager.dim == 2 && Keeper.state.night && VideoSetupManager.dims == m + 1, "really dark: night, once");
+        VideoSetupManager.bright = true; Handler.run(1000); VideoSetupManager.bright = false; Handler.run(5000); check(VideoSetupManager.dim == 2, "a lamp: still night");
+        check(press().equals("Dark road on") && VideoSetupManager.dim == 2 && over() != 0, "dark road: night and the tint"); press(); check(over() == 0, "and off");
+        VideoSetupManager.bright = true; Handler.run(6000); check(VideoSetupManager.dim == 1, "day again within seconds");
+        check(VideoSetupManager.sets == n && VideoSetupManager.mode == 1 && day() == 18 && night() == 6, "the car's own levels are never touched");
+        on(false); Handler.run(2000); check(VideoSetupManager.dim == 0 && !f("taken").exists(), "off: the car switches by itself again");
+        VideoSetupManager.bright = false; Handler.run(20000); press(); check(VideoSetupManager.dim == 2, "dark road by itself"); press(); check(VideoSetupManager.dim == 0 && !f("taken").exists(), "and back to the car's");
+        on(true); Handler.run(10000); android.os.SystemClock.now += 100000; Handler.run(3000); VideoSetupManager.dim = 1; Handler.run(4000);
+        check(!Keeper.state.on && Keeper.state.carAuto && VideoSetupManager.dim == 1, "the owner picks a mode in the car's settings: theirs"); VideoSetupManager.dim = 0;
+        int[] w = Restore.was("3,4614,-1"); check(w[0] == 3 && w[1] >> 8 == 18 && (w[1] & 255) == 6, "Restore still reads what beta.11 kept");
         VideoSetupManager.light = true; VideoSetupManager.dayLevel = VideoSetupManager.nightLevel = -1; VideoSetupManager.bright = true;
     }
 
