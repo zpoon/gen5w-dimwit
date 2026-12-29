@@ -49,6 +49,7 @@ public class Preview {
         v = new Panel(new android.content.Context());
         Keeper.state = state(600, 97, 97, -1); shot("1-day");
         Keeper.state = state(9, 97, 97, 42); shot("2-under-a-bridge");
+        Keeper.state = state(0, 30, 30, -1); Keeper.state.raw = 0; shot("3-darkest"); v.open(3); shot("3-settings-reading"); v.open(0);
         Keeper.state = state(2, 71, 32, -1); shot("3-dimming");
         Keeper.state = state(1, 32, 32, -1); shot("4-night");
         Keeper.State s = state(600, 55, 55, -1); s.held = true; Keeper.state = s; shot("5-set-by-hand");

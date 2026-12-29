@@ -29,6 +29,7 @@ public class CoreTest {
     }
 
     static void light() {
+        Light g = new Light(null); g.read(40); check(g.of(40) == 40 && g.of(0) == 0, "light: a garage's 40 is 40 from the first reading, not dark");
         Light a = new Light(null);
         for (int r : new int[] { 700, 300, 261, 258 }) a.read(r);
         check(a.of(261) == Light.NIGHT && a.of(296) == 40, "light: a sensor counted from 256");

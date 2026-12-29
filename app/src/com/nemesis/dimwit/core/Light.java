@@ -39,7 +39,8 @@ public final class Light {
         return l;
     }
 
-    public int of(int raw) { return low < SURE ? Math.max(0, raw - SECOND) : raw; }
+    /** the second type doesn't go under 256, so what does is taken as it is from the first reading on: it was 0 for the first few, as on an EV6 in a garage */
+    public int of(int raw) { return low < SURE && raw >= SECOND ? raw - SECOND : raw; }
 
     public boolean any() { return any; }
 

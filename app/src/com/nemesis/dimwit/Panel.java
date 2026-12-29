@@ -232,6 +232,13 @@ final class Panel extends View {
                 text(c, t, bx, by + 35, 30, ON_SUN, Paint.Align.CENTER, true);
             }
         }
+        // the ring again, around a point that would hide it
+        if (!Double.isNaN(s.light)) for (int i = 0; i < curve.points.size(); i++) if (i != picked) {
+            double[] q = curve.points.get(i);
+            float px = Math.min(R, x(q[0])), py = yAt(q[0]);
+            if (Math.hypot(px - x(s.light), py - yAt(s.light)) > 22) continue;
+            p.setColor(INK); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(4); c.drawCircle(px, py, 22, p); p.setStyle(Paint.Style.FILL);
+        }
         text(c, note != null && android.os.SystemClock.elapsedRealtime() < noteTo ? note : "Drag a point. Tap the graph to add one. The bars show the light it's been lately.", L, 684, 26, SOFT, Paint.Align.LEFT, false);
     }
 
@@ -457,7 +464,7 @@ final class Panel extends View {
             { "Wait to dim", "How long it has to stay dark first." },
             { "Wait to brighten", "Short, so the screen can be read again soon." },
             { "Fade", s.pair ? "Off: one clean change. With a fade there may be a short dark blink." : "How fast it gets darker or warmer." },
-            { "Sensor log", noted() ? note + "." : "Light and brightness over time. Nothing about where you've been." },
+            { "Sensor log", noted() ? note + "." : "Light and brightness over time. Nothing about where you've been." + (s.pair || s.raw < 0 ? "" : " The sensor says " + s.raw + " now.") },
         });
         if (!s.pair) toggle(c, "Steady day and night look", L, r, 109, "theme", s.themeOn);
         if (!s.pair) toggle(c, "Learn by itself", L, r, 207, "learn", prefs.getBoolean("learn", false));
