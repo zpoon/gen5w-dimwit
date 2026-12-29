@@ -27,7 +27,7 @@ Curves can only be changed in Park.
 
 | Car | Expected |
 |---|---|
-| Gen5W with the newer light sensor (probably trims with rain-sensing wipers) | Everything should work |
+| Gen5W with the newer light sensor (probably trims with rain-sensing wipers; a Kia EV6 with them is one) | Everything should work; not yet tried on a drive |
 | Gen5W with one brightness for day and one for night (probably trims without them; a US 2023 Ioniq 5 SEL is one) | No curve, as its sensor only says day or night. Dimwit keeps it from jumping to night under a bridge, then changes in one go, or with a fade if you like; "Day and night brightness" gives each its own place on the car's one brightness slider. The instrument cluster still switches by itself, but a high day brightness makes that jump small |
 | Genesis | Unknown |
 | ccNC, Display Audio | Not supported |
@@ -36,7 +36,7 @@ Curves can only be changed in Park.
 
 Our best guess: **if your car has rain-sensing wipers, it has the newer sensor.** Those wipers use a sensor on the windshield that can measure light as well as rain. Cars without them seem to only tell day from night. On the 2022 to 2024 US Ioniq 5, that would mean the Limited has the newer one, and the SE and SEL don't.
 
-This isn't confirmed. The car tells the head unit which kind it has when it starts, but not why, and so far only one car has been checked: a 2023 Ioniq 5 SEL, with no rain-sensing wipers and the older kind.
+Two cars checked so far, and both fit: a Kia EV6 with rain-sensing wipers has the newer kind, and a 2023 Ioniq 5 SEL without them has the older one. That's still a guess for other cars: the car tells the head unit which kind it has when it starts, but not why.
 
 To find out, open Dimwit's Brightness page. A curve means the newer sensor; Day, Night and Next day means the older one. If you have rain-sensing wipers, please open an issue and say which one you see, with your car's model, year and trim.
 
