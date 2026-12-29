@@ -420,7 +420,8 @@ public final class Keeper extends Service {
         if (!themeOn || gone) {
             if (had[2] >= 0 && !gone && screen.look(had[2])) note(had[0], had[1], -1);
             look = pace(p, new Steady()); lookSet = -1;
-            if (turnAt >= 0) { turnAt = -1; tint.veil(0, 0); }
+            if (turnAt >= 0 || dayAt >= 0) { turnAt = dayAt = -1; tint.veil(0, 0); }
+            tint.ready(false);
         } else if (!Double.isNaN(l)) {
             if (l <= Light.NIGHT) night = true; else if (l >= Light.DAY || Double.isNaN(look.target())) night = l < Light.DAY && l <= (Light.NIGHT + Light.DAY) / 2.0;
             look.tick(now, night ? 0 : 100, parked);
@@ -490,23 +491,36 @@ public final class Keeper extends Service {
         return dark && goal != mine;
     }
 
-    static final double VEIL = 0.6;
+    static final double VEIL = 0.8;
     private static final long[] DOWN = { 12000, 6000, 3000 };
-    private static final long LIFT = 1800;
+    private static final long LIFT = 1800, LIFT_NIGHT = 700;
+    private long dayAt = -1;             // the veil put on for the day; the car switches once it is on the screen
+    private volatile boolean veiled;
     private long turnAt = -1;            // when the car is to switch to night, under the veil
 
     /**
      * On a car with only a day and a night brightness the change is a jump. So it's hidden: into the night the picture darkens to about
      * where night will be, the car switches under that, and the veil lifts; into the day the veil is there first. How far apart
-     * a car's two levels are isn't known, hence the lifting: what doesn't match goes by softly.
+     * a car's two levels are isn't known, hence the lifting: what doesn't match goes by softly. On Nick's car (a video, 2026-12-29) night
+     * is far darker than day under a 60 % veil, and the car's light changed 0.1 s before a veil put on in the same go was seen.
      */
     private boolean turn(SharedPreferences p, long now, int v) {
         if (v == 1) {
             if (turnAt >= 0) { turnAt = -1; tint.veil(0, LIFT / 2); }      // light again before it was night
-            if (screen.look() == 1) return false;
-            tint.veil(VEIL, 0);
+            if (screen.look() == 1) { if (dayAt >= 0) { dayAt = -1; tint.veil(0, LIFT); } return false; }
+            if (dayAt < 0) {
+                dayAt = now; veiled = false;
+                tint.veil(VEIL, new Runnable() { @Override public void run() {
+                    h.post(new Runnable() { @Override public void run() { veiled = true; h.removeCallbacks(tick); tick.run(); } });   // there, so there is never a second round of ticks
+                } });
+                return false;
+            }
+            if (!veiled && now - dayAt < 900) return false;
+            dayAt = -1;
             return true;
         }
+        if (dayAt >= 0) { dayAt = -1; tint.veil(0, LIFT_NIGHT); }      // dark again in that moment
+        if (screen.look() == 2) return false;
         if (turnAt < 0) {
             long down = DOWN[Math.max(0, Math.min(2, p.getInt("fade", 1)))];
             tint.veil(VEIL, down); turnAt = now + down;
@@ -533,12 +547,13 @@ public final class Keeper extends Service {
         }
         // softly only from one we set to the other, and where the tint can make way for a camera
         boolean soft = pair && !road && lookSet > 0 && cameraKnown && (is == 1 || is == 2);
-        if (!soft && turnAt >= 0) { turnAt = -1; tint.veil(0, 0); }
-        if (soft && (is != v || turnAt >= 0)) {
+        if (!soft && (turnAt >= 0 || dayAt >= 0)) { turnAt = dayAt = -1; tint.veil(0, 0); }
+        tint.ready(soft && v == 2 && (is == 1 || Boolean.TRUE.equals(day)) || soft && v == 1 && is == 2);
+        if (soft && (is != v || turnAt >= 0 || dayAt >= 0)) {
             if (!turn(p, now, v)) return;
             if (screen.look(v)) lookAt = now;
             lookSet = v;
-            tint.veil(0, LIFT);
+            tint.veil(0, v == 1 ? LIFT : LIFT_NIGHT);
             return;
         }
         if (is != v && screen.look(v)) lookAt = now;

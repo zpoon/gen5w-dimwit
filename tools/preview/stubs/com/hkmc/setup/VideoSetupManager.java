@@ -15,8 +15,8 @@ public class VideoSetupManager {
     public int getDimmingDayBrightness() { return dayLevel; } public int getDimmingNightBrightness() { return nightLevel; }
     public void setDimmingDayBrightness(int v) { check(v); dayLevel = v; sets++; } public void setDimmingNightBrightness(int v) { check(v); nightLevel = v; sets++; }
     private static void check(int v) { if (v < 0 || v > 20) throw new RuntimeException("level " + v); }
-    public static int dim, dims;
+    public static int dim, dims, under;   // under: how dark the window over it was as it switched
     public int getDim() { return dim; }
-    public void setDim(int d) { dim = d; dims++; }
+    public void setDim(int d) { dim = d; dims++; under = android.view.WindowManager.over() >>> 24; }
     public Boolean getIlluminateStatus() { return bright; }
 }

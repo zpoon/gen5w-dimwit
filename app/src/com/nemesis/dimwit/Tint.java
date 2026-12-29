@@ -50,6 +50,17 @@ class Tint {
         return from + (to - from) * x * x * (3 - 2 * x);
     }
 
+    /** the window up beforehand, as good as clear: putting it up takes longer than the car takes to change its light */
+    private volatile boolean ready;
+    void ready(boolean r) { if (r != ready) { ready = r; main.post(draw); } }
+
+    /** at once, and then, when it's on the screen */
+    void veil(double goal, final Runnable then) {
+        final boolean up = ready;
+        veil(goal, 0);
+        main.post(new Runnable() { @Override public void run() { main.postDelayed(then, up ? 70 : 250); } });
+    }
+
     void veil(double goal, long time) {
         synchronized (this) { from = time <= 0 ? goal : veil(); to = goal; ms = time; at = SystemClock.elapsedRealtime(); }
         main.removeCallbacks(move);
@@ -63,6 +74,7 @@ class Tint {
 
     private final Runnable draw = new Runnable() { @Override public void run() {
         int c = shown();
+        if (c == 0 && ready && !hidden && SystemClock.elapsedRealtime() >= backAt) c = 0x01000000;
         try {
             if (c == 0) { if (view != null) view.setVisibility(View.GONE); return; }
             if (view == null) {
@@ -86,7 +98,7 @@ class Tint {
 
     /** on the main thread, as the service goes */
     void remove() {
-        color = 0; hidden = true;
+        color = 0; hidden = true; ready = false;
         main.removeCallbacks(draw); main.removeCallbacks(move);
         if (view != null) try { ((WindowManager) context.getSystemService(Context.WINDOW_SERVICE)).removeView(view); } catch (RuntimeException e) { }
         view = null;

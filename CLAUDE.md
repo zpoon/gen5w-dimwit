@@ -20,7 +20,7 @@ Steady screen brightness for Gen5W head units (Android 4.4). One app (`com.nemes
 - `tests/java/CarTest` runs the real `Keeper` against a pretend car (`tools/preview/stubs/com/hkmc`) on a virtual clock. `tools/preview/run.sh` draws the screens and checks them; there should be no AUDIT line.
 
 ## Not known yet (light.csv from a car answers most)
-- How well the veil (`Keeper.turn`, `VEIL` 0.6) hides the jump on Nick's car: whether night is about where the darkened picture ends. A bump up or down as it switches means another number.
+- How well the veil (`Keeper.turn`, `VEIL` 0.8 and the order from beta.17, after a video of beta.16: `notes/brightness.md`) hides the jump on Nick's car. A flash into the day: the veil is still too late; a dip into black: too early or too dark.
 - Steady cluster (`Keeper.cluster`, 0.1.0-beta.16): the call `setRheostatLevel` on a car, and whether the buttons' light follows it. Nothing holds the cluster's own day and night.
 - Whether rain-sensing wipers mean the newer sensor (Nick's idea, 2026-12-29; the README says it as a guess). For it: US Ioniq 5 2022-2024 has them on the Limited only, a parts seller lists one windshield unit for rain and light. Firmware: byte 0x82 of the MICOM's first car info (0 older, above 0 the newer one's type); how the MICOM picks it isn't known. An owner with those wipers settles it.
 - What the sensor really reads, night to noon, and which of its two scales a car has (`Light`).

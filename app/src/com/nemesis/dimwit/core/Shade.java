@@ -23,7 +23,7 @@ public final class Shade {
 
     /** plain dark (0 to 1) over a tint, in one colour */
     public static int over(int argb, double veil) {
-        double v = Math.max(0, Math.min(0.75, veil)), b = (argb >>> 24) / 255.0, a = 1 - (1 - b) * (1 - v);
+        double v = Math.max(0, Math.min(0.85, veil)), b = (argb >>> 24) / 255.0, a = 1 - (1 - b) * (1 - v);
         if (v < 0.004) return argb;
         double k = b * (1 - v) / a;
         return (int) Math.round(a * 255) << 24 | (int) Math.round((argb >> 16 & 255) * k) << 16 | (int) Math.round((argb >> 8 & 255) * k) << 8 | (int) Math.round((argb & 255) * k);
