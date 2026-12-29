@@ -97,7 +97,7 @@ public class CarTest {
         int ticks = VideoSetupManager.dims; Handler.run(3000); check(VideoSetupManager.dims == ticks, "sent once"); Handler.run(2500); check(over() == 0, "lifted");
         VideoSetupManager.bright = false; for (int i = 0; i < 900 && over() == 0; i++) Handler.run(100); Handler.run(1000); PgsManager.listener.onRearViewStatusChanged(true); check(over() == 0, "a camera in the middle of it: no veil"); PgsManager.listener.onRearViewStatusChanged(false);
         VideoSetupManager.bright = true; Handler.run(9000); check(VideoSetupManager.dim == 1 && over() == 0, "light again in the middle of it: day, nothing left over");
-        VideoSetupManager.bright = true; set("warm", true); set("warmNight", 40); Handler.run(100000); check((over() >>> 24) <= 1, "warmth, never by day");
+        VideoSetupManager.bright = true; set("warm", true); set("warmNight", 40); Handler.run(100000); check((over() >>> 24) <= 1, "warmth: none by day as it comes"); set("warmDay", 30); Handler.run(100000); check((over() >>> 24) > 1, "and by day too, for who wants it"); set("warmDay", 0);
         VideoSetupManager.bright = false; Handler.run(200000); int some = over() >>> 24; set("warmNight", 100); Handler.run(100000);
         check(some > 1 && (over() >>> 24) > some, "one warmth for the night (" + some + "), and more of it (" + (over() >>> 24) + ")");
         set("warmNight", 0); Handler.run(100000); check((over() >>> 24) <= 1, "none"); set("warm", false); VideoSetupManager.bright = true; Handler.run(100000);

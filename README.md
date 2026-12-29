@@ -10,7 +10,7 @@ The car's automatic brightness follows every bridge, tree and shadow. Dimwit rea
 dims when it has really been dark for a while (a minute, unless you choose otherwise). It brightens again within seconds.
 
 - **Curves:** drag the points to choose how bright the screen is for each amount of light. Tap to add a point. There are three curves, each with a reset.
-- **Night warmth:** a second curve takes blue away as it gets dark, over CarPlay and Android Auto too (the car's own filter leaves those out). It disappears while a camera is showing. On a car that only tells day from night it's one level for the night.
+- **Night warmth:** a second curve takes blue away as it gets dark, over CarPlay and Android Auto too (the car's own filter leaves those out). It disappears while a camera is showing. On a car that only tells day from night it's a level for each; by day none, unless you want it.
 - **Dark road:** one press of the ★ key gives a very dim, warm screen for a road without lights. Another press, or daylight, ends it. As an HMG-API mod, choose "Dimwit: Dark road" in the car's button settings; with NEMESIS, choose the key on Dimwit's Dark road page.
 - **Learns from you:** set the brightness in the car's settings and leave it, and Dimwit offers to move the curve to match, or does it by itself if you switch that on.
 - **Extra dim:** darker than the car goes, only when it's dark outside.

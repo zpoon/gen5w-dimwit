@@ -121,7 +121,7 @@ final class Panel extends View {
         }
         if (page == 2) road(c); else if (page == 3) settings(c);
         else if (page == 0 && s.pair) pair(c);
-        else { if (page == 1 && s.pair) night(c); else graph(c); if (page == 0) brightness(c); else warmth(c); }
+        else { if (page == 1 && s.pair) levels(c); else graph(c); if (page == 0) brightness(c); else warmth(c); }
         c.restore();
     }
 
@@ -321,41 +321,48 @@ final class Panel extends View {
         step(c, null, extra == 0 ? "Off" : extra + "%", L, r, y + 98, "extra", Shade.EXTRA, extra);
     }
 
-    // the night's warmth on a car that only says day or night: one level, dragged up or down
-    private int nightly = -1;          // while it's dragged
-    private float nightOff;
-    private int nightWarm() { return nightly >= 0 ? nightly : Keeper.warmNight(getContext()); }
+    // warmth on a car that only says day or night: a level for each, dragged up or down
+    private int held = -1;             // the level while it's dragged
+    private boolean heldDay;           // which
+    private float heldOff;
+    private int warmOf(boolean day) { return held >= 0 && heldDay == day ? held : day ? Keeper.warmDay(getContext()) : Keeper.warmNight(getContext()); }
+    private float edge(boolean first) { return first ? L + (R - L) * 0.27f : R - (R - L) * 0.27f; }
 
-    private void nightTo(float ey) {
-        nightly = Math.max(0, Math.min(100, Math.round((B - (ey + nightOff)) / (B - T) * 20) * 5));
-        Keeper.show(100 - nightly, true);
+    private void warmTo(float ey) {
+        held = Math.max(0, Math.min(100, Math.round((B - (ey + heldOff)) / (B - T) * 20) * 5));
+        Keeper.show(100 - held, true);
     }
+    private void warmDone() { if (held >= 0) { set(heldDay ? "warmDay" : "warmNight", held); held = -1; } }
 
-    private void night(Canvas c) {
-        final float a = L + (R - L) * 0.27f, b = R - (R - L) * 0.27f, m = (a + b) / 2, slope = 26;
-        int v = nightWarm();
-        float y = B - v / 100f * (B - T);
+    private void levels(Canvas c) {
+        final float a = edge(true), b = edge(false), m = (a + b) / 2, d1 = (L + a) / 2, d2 = (b + R) / 2, slope = 26;
+        int v = warmOf(false), w = warmOf(true);
+        float y = B - v / 100f * (B - T), z = B - w / 100f * (B - T);
         round(c, L, T, a, B, 0, 0xFF171B22); round(c, b, T, R, B, 0, 0xFF171B22);
         for (int i = 0; i <= 4; i++) {
             float g = B - i * (B - T) / 4;
-            p.setColor(LINE); c.drawRect(L, g - 1, a, g + 1, p); c.drawRect(b, g - 1, R, g + 1, p);
+            p.setColor(LINE); c.drawRect(L - 8, g - 1, L, g + 1, p);
             text(c, i * 25 + "%", L - 16, g + 9, 24, SOFT, Paint.Align.RIGHT, false);
         }
-        fill.reset(); fill.moveTo(a - slope, B); fill.lineTo(a + slope, y); fill.lineTo(b - slope, y); fill.lineTo(b + slope, B); fill.close();
-        p.setStyle(Paint.Style.FILL); p.setColor(s.warmOn ? 0x66FF9A5C : 0x33BDBBB4); c.drawPath(fill, p);
-        line.reset(); line.moveTo(L, B); line.lineTo(a - slope, B); line.lineTo(a + slope, y); line.lineTo(b - slope, y); line.lineTo(b + slope, B); line.lineTo(R, B);
+        line.reset(); line.moveTo(L, z); line.lineTo(a - slope, z); line.lineTo(a + slope, y); line.lineTo(b - slope, y); line.lineTo(b + slope, z); line.lineTo(R, z);
+        fill.reset(); fill.moveTo(L, B); fill.lineTo(L, z); fill.lineTo(a - slope, z); fill.lineTo(a + slope, y); fill.lineTo(b - slope, y); fill.lineTo(b + slope, z); fill.lineTo(R, z); fill.lineTo(R, B); fill.close();
+        p.setStyle(Paint.Style.FILL); p.setColor(s.warmOn ? 0x55FF9A5C : 0x33BDBBB4); c.drawPath(fill, p);
         p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(5); p.setColor(s.warmOn ? EMBER : SOFT); c.drawPath(line, p);
         p.setStyle(Paint.Style.FILL);
-        sun(c, (L + a) / 2, 250); sun(c, (b + R) / 2, 250);
-        p.setColor(BG); c.drawCircle(m, y, 27, p);
-        p.setColor(s.warmOn ? EMBER : SOFT); c.drawCircle(m, y, 21, p);
-        text(c, v == 0 ? "None" : v + "%", m, v > 82 ? y + 74 : y - 44, 40, INK, Paint.Align.CENTER, true);
+        handle(c, d1, z, w); handle(c, m, y, v);
+        if (w <= 65) sun(c, d2, T + 80);
         boolean known = !Double.isNaN(s.light), dark = known && s.light <= 12;
-        text(c, known && !dark ? "Day, now" : "Day", (L + a) / 2, B + 48, 26, known && !dark ? INK : SOFT, Paint.Align.CENTER, known && !dark);
+        text(c, known && !dark ? "Day, now" : "Day", d1, B + 48, 26, known && !dark ? INK : SOFT, Paint.Align.CENTER, known && !dark);
         text(c, dark ? "Night, now" : "Night", m, B + 48, 26, dark ? INK : SOFT, Paint.Align.CENTER, dark);
-        text(c, "Day", (b + R) / 2, B + 48, 26, SOFT, Paint.Align.CENTER, false);
-        text(c, !parked() ? "Your car says only day or night, so there's one warmth, for the night." : s.warmOn ? "Drag it up or down. The whole screen shows it while you do."
-            : "Drag it up or down. Switch Night warmth on to see it.", L, 684, 26, SOFT, Paint.Align.LEFT, false);
+        text(c, "Next day", d2, B + 48, 26, SOFT, Paint.Align.CENTER, false);
+        text(c, !parked() ? "Your car says only day or night, so there's one warmth for each." : s.warmOn ? "Drag either up or down. The whole screen shows it while you do."
+            : "Drag either up or down. Switch Warmth on to see it.", L, 684, 26, SOFT, Paint.Align.LEFT, false);
+    }
+
+    private void handle(Canvas c, float x, float y, int v) {
+        p.setColor(BG); c.drawCircle(x, y, 27, p);
+        p.setColor(s.warmOn ? EMBER : SOFT); c.drawCircle(x, y, 21, p);
+        text(c, v == 0 ? "None" : v + "%", x, v > 82 ? y + 74 : y - 44, 40, INK, Paint.Align.CENTER, true);
     }
 
     private void sun(Canvas c, float x, float y) {
@@ -371,11 +378,11 @@ final class Panel extends View {
     private void warmth(Canvas c) {
         final float l = R + 80, r = wide - 60;
         boolean is = s.warmOn && !Double.isNaN(s.warmth);
-        toggle(c, "Night warmth", l, r, 24, "warm", s.warmOn);
+        toggle(c, s.pair ? "Warmth" : "Night warmth", l, r, 24, "warm", s.warmOn);
         figure(c, is ? String.valueOf(Math.round(s.warmth)) : s.warmOn ? "–" : "Off", is, warmSays(), l, s.warmOn && !s.cameraKnown);
         boolean over = prefs.getBoolean("overPhone", true);
         if (s.warmOn && s.cameraKnown) button(c, "Try it for 30 s", l, 300, r, 372, false, new Tap() { public void go() {
-            Keeper.show(s.pair ? 100 - nightWarm() : Math.min(40, curve.level(0)), true, 30000);   // at least 60 % warm, to see it in daylight, over CarPlay too
+            Keeper.show(s.pair ? 100 - Math.max(warmOf(false), warmOf(true)) : Math.min(40, curve.level(0)), true, 30000);   // at least 60 % warm, to see it in daylight, over CarPlay too
         } });
         toggle(c, "Over CarPlay and", l, r, 412, "overPhone", over);
         text(c, "Android Auto", l, 495, 30, INK, Paint.Align.LEFT, true);
@@ -389,11 +396,12 @@ final class Panel extends View {
     private String[] warmSays() {
         if (!s.running) return new String[] { "Starting…" };
         if (s.road) return new String[] { "Dark road mode is on." };
-        if (!s.warmOn) return new String[] { "Less blue as it gets dark." };
+        if (!s.warmOn) return new String[] { s.pair ? "Less blue, by night or by day." : "Less blue as it gets dark." };
         if (!s.cameraKnown) return new String[] { "Off: the car doesn't say when", "a camera is showing." };
         if (Double.isNaN(s.light)) return s.pair ? new String[] { "Waiting for the car to say", "day or night." } : new String[] { "Waiting for the light sensor" };
         if (s.camera) return new String[] { "Hidden while the camera shows." };
         if (s.phone && !prefs.getBoolean("overPhone", true)) return new String[] { "Hidden over your phone's screen." };
+        if (s.pair && s.light > 12) return new String[] { s.warmth < 1 ? "Untouched by day." : "Less blue, by day too." };
         if (s.warmth < 1) return new String[] { "Untouched until it gets dark." };
         return new String[] { "Less blue, for the dark." };
     }
@@ -501,9 +509,10 @@ final class Panel extends View {
                 for (Hit h : hits) if (ex >= h.l && ex <= h.r && ey >= h.t && ey <= h.b) pressed = h;
                 if (pressed == null && parked() && page == 1 && s.pair) {
                     if (ex < L || ex > R || ey < T - 30 || ey > B + 20) break;
-                    float at = B - nightWarm() / 100f * (B - T);
-                    nightOff = Math.abs(ey - at) < 62 ? at - ey : 0;   // taken hold of, it stays where it is; a tap elsewhere brings it there
-                    nightTo(ey);
+                    heldDay = ex < edge(true) || ex > edge(false);
+                    float at = B - warmOf(heldDay) / 100f * (B - T);
+                    heldOff = Math.abs(ey - at) < 62 ? at - ey : 0;   // taken hold of, it stays where it is; a tap elsewhere brings it there
+                    warmTo(ey);
                     break;
                 }
                 if (pressed != null || !parked() || page > 1 || page == 0 && s.pair) break;
@@ -520,7 +529,7 @@ final class Panel extends View {
             }
             case MotionEvent.ACTION_MOVE:
                 if (Math.hypot(ex - downX, ey - downY) > 10) moved = true;
-                if (nightly >= 0) nightTo(ey);
+                if (held >= 0) warmTo(ey);
                 if (dragging && moved) {
                     // without this a finger's own width would throw the point down as it's taken hold of
                     curve.move(picked, lightAt(Math.max(L, Math.min(R, ex + offX))), seen((B - (ey + offY)) / (B - T) * 100));
@@ -532,8 +541,8 @@ final class Panel extends View {
                 if (pressed != null) {
                     Hit h = pressed; pressed = null;
                     if (in(h, ex, ey)) { playSoundEffect(SoundEffectConstants.CLICK); h.tap.go(); }
-                } else if (nightly >= 0) {
-                    nightDone();
+                } else if (held >= 0) {
+                    warmDone();
                 } else if (dragging) {
                     dragging = false;
                     if (moved) save();
@@ -547,7 +556,7 @@ final class Panel extends View {
                 }
                 break;
             default:
-                nightDone();
+                warmDone();
                 if (dragging) { dragging = false; save(); }
                 pressed = null;
         }
@@ -559,9 +568,7 @@ final class Panel extends View {
     private static boolean in(Hit h, float x, float y) { return x >= h.l - 20 && x <= h.r + 20 && y >= h.t - 20 && y <= h.b + 20; }
 
     /** leaving the screen in the middle of a drag */
-    void settle() { nightDone(); if (dragging) { dragging = false; save(); } }
-
-    private void nightDone() { if (nightly >= 0) { set("warmNight", nightly); nightly = -1; } }
+    void settle() { warmDone(); if (dragging) { dragging = false; save(); } }
 
     private void set(String key, int v) { prefs.edit().putInt(key, v).commit(); Keeper.changed(); }
 

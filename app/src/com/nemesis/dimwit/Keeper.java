@@ -409,9 +409,12 @@ public final class Keeper extends Service {
         return v >= 0 ? Math.min(100, v) : (int) Math.round((100 - curve(c, Curve.WARM).level(0)) / 5) * 5;
     }
 
+    /** and by day: untouched, unless the owner wants it */
+    static int warmDay(Context c) { return Math.max(0, Math.min(100, prefs(c).getInt("warmDay", 0))); }
+
     /** how cool the picture is to be in this light */
     private double coolness(double l) {
-        return !pair ? warm.level(l) : Double.isNaN(l) || l > (Light.NIGHT + Light.DAY) / 2.0 ? 100 : 100 - warmNight(this);
+        return !pair ? warm.level(l) : Double.isNaN(l) ? 100 : 100 - (l > (Light.NIGHT + Light.DAY) / 2.0 ? warmDay(this) : warmNight(this));
     }
 
     private double clearness(double l) { return 100 - extra * Shade.dark(l); }
