@@ -32,7 +32,7 @@ final class Usb {
     static String car(Context c) {
         Keeper.State s = Keeper.state;
         return "model " + prop("ro.mobis.targetdir") + "\nfirmware " + prop("ro.build.product") + "\nnew light sensor " + (s.supported ? "yes" : "no")
-            + "\nreading " + s.raw + "\ncamera service " + (!s.warmOn ? "not asked" : s.cameraKnown ? "yes" : "no") + "\nlast problem " + Screen.error + "\n";
+            + "\nolder day and night levels " + (s.both < 0 ? "none" : (s.both >> 8) + " and " + (s.both & 255) + ", range " + s.lo + " to " + s.hi) + "\nreading " + s.raw + (s.guess ? " (none: going by day and night)" : "") + "\ncamera service " + (!s.warmOn ? "not asked" : s.cameraKnown ? "yes" : "no") + "\nlast problem " + Screen.error + "\n";
     }
 
     private static String prop(String n) {

@@ -34,6 +34,8 @@ import java.util.Locale;
 public final class Keeper extends Service {
     static final String TAG = "Dimwit", TAKEN = "taken", RELEASED = "released", LOG = "light.csv", LOG_OLD = "light.1.csv";
     static final String SENSOR = "com.hkmc.intent.action.CLUSTER_BRIGHTNESS_SENSOR_INTENT";
+    /** the older way: a day or night level was set, by anyone */
+    static final String LEVELS = "mobis.intent.action.ACTION_DIMMING_BRIGHTNESS_CHANGED";
     /** the car's display settings (and ccNC) keep the owner's choices in these, one of each per driver profile */
     static final String[] AUTO_KEYS = { "setting_option_information", "setting_option_information_dr1", "setting_option_information_dr2" };
     static final String[] LEVEL_KEYS = { "manual_bright", "manual_bright_dr1", "manual_bright_dr2", "user_bright", "user_bright_dr1", "user_bright_dr2" };
@@ -46,6 +48,7 @@ public final class Keeper extends Service {
         double light = Double.NaN, wanted = Double.NaN, target = Double.NaN;
         boolean held, carAuto;    // carAuto: the owner turned the car's own back on
         boolean warmOn, themeOn, themeOff, night, camera, phone, ownFilter, cameraKnown = true;   // themeOff: the owner chose a look in the car's settings
+        boolean pair, setup, setting, guess; int lo = -1, hi = -1, both = -1;     // pair: the older way; setup: its range isn't known; guess: no light readings
         boolean road, mod; boolean[] key = new boolean[2];     // road: dark road mode; key: which star keys are ours
         double warmth = Double.NaN, warmthWanted = Double.NaN; int tint;
         Boolean park, day;
@@ -75,6 +78,13 @@ public final class Keeper extends Service {
     private volatile boolean road;
     private volatile double lately = Double.NaN;
     private long lightSince = -1;
+    // the older way (Screen.pair): the range of the car's numbers, learned once from its own slider; what was sent last
+    private boolean pair;
+    private int lo = -1, hi = -1, rawSent = -1;
+    private volatile boolean setting;
+    private volatile int seenLo, seenHi;
+    private double light1 = Double.NaN;       // the light we go by now
+    private long since = -1;
     private Curve curve = Curve.first(0);
     private int raw = -1, sent = -1, took;
     private long tookAt, tryUntil, lastLog, lastSlow, lastBin, sentAt;
@@ -102,7 +112,8 @@ public final class Keeper extends Service {
     private final BroadcastReceiver sensor = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) {
             if (SENSOR.equals(i.getAction())) { int v = i.getIntExtra("VALUE", -1); if (Light.valid(v)) { raw = v; light.read(v); } }
-            else sent = -1;   // the screen came on: say the level again
+            else if (LEVELS.equals(i.getAction())) saw(i.getIntExtra("level", -1));
+            else { sent = -1; rawSent = -1; }   // the screen came on: say the level again
         }
     };
 
@@ -121,6 +132,7 @@ public final class Keeper extends Service {
         h = new Handler(thread.getLooper());
         IntentFilter f = new IntentFilter(SENSOR);
         f.addAction(Intent.ACTION_SCREEN_ON);
+        f.addAction(LEVELS);
         registerReceiver(sensor, f, null, h);
         h.post(new Runnable() { @Override public void run() {
             screen = new Screen(Keeper.this);
@@ -147,8 +159,8 @@ public final class Keeper extends Service {
     static void changed() {
         final Keeper k = running;
         if (k != null) k.h.post(new Runnable() { @Override public void run() { k.settings(); k.steady.release(k.wanted());
-            if (k.raw >= 0) {
-                double l = k.light.of(k.raw);
+            if (!Double.isNaN(k.light1)) {
+                double l = k.light1;
                 k.cool.release(k.warm.level(l)); k.clear.release(k.clearness(l));
             }
         } });
@@ -221,7 +233,59 @@ public final class Keeper extends Service {
         return s;
     }
 
-    private double wanted() { return raw < 0 ? Double.NaN : curve.level(light.of(raw)); }
+    private double wanted() { return Double.isNaN(light1) ? Double.NaN : curve.level(light1); }
+
+    // ---- the older way: how far the car's own slider goes -------------------------------------------------
+
+    private void saw(int v) {
+        if (!setting || v < 0 || v > 255) return;
+        seenLo = Math.min(seenLo, v); seenHi = Math.max(seenHi, v);
+    }
+
+    /** the owner is about to move the car's slider from end to end */
+    static void setup(final boolean begin) {
+        final Keeper k = running;
+        if (k != null) k.h.post(new Runnable() { @Override public void run() {
+            if (begin) {
+                if (k.had[0] != 0) k.release();
+                prefs(k).edit().putInt("setupWas", k.screen.pair()).commit();
+                k.seenLo = 255; k.seenHi = 0;
+                k.setting = true;
+            } else {
+                k.setting = false;
+                if (k.seenHi - k.seenLo >= 3) prefs(k).edit().putInt("lo", k.seenLo).putInt("hi", k.seenHi).commit();
+                k.screen.pair(prefs(k).getInt("setupWas", -1));
+            }
+            k.h.removeCallbacks(k.tick); k.tick.run();
+        } });
+    }
+
+    private int raw(int percent) { return lo + (int) Math.round((percent - 1) / 99.0 * (hi - lo)); }
+    private int percent(int raw) { return Math.max(1, Math.min(100, 1 + (int) Math.round((raw - lo) * 99.0 / (hi - lo)))); }
+
+    /** the level, by whichever way this car has */
+    private boolean set(int percent) {
+        if (!pair) return screen.level(percent);
+        int v = raw(percent);
+        if (v == rawSent) return true;
+        if (!screen.pair(v << 8 | v)) return false;
+        rawSent = v;
+        return true;
+    }
+
+    /** the older way's owner(): a level that isn't what we sent is theirs */
+    private boolean pairOwner(SharedPreferences p, long now) {
+        if (had[0] != Screen.PAIR || rawSent < 0 || now - sentAt < 3000) return true;
+        int is = screen.pair(), d = is >> 8, n = is & 255;
+        if (is < 0 || d == rawSent && n == rawSent) return true;
+        int v = d != rawSent ? d : n;
+        road = false;
+        if (!p.getBoolean("on", false)) { note(0, -1, had[2]); sent = rawSent = -1; return false; }   // only dark road was ours
+        sent = percent(v); sentAt = now;
+        if (screen.pair(v << 8 | v)) rawSent = v;
+        steady.hold(sent, wanted()); lesson.set(now, sent);
+        return true;
+    }
 
     // ---- once a second, four times while the screen changes ---------------------------------------------
 
@@ -240,14 +304,23 @@ public final class Keeper extends Service {
             lastSlow = now;
             park = Screen.park(); day = screen.day();
             if (raw < 0) { int v = screen.light(); if (v > 0) { raw = v; light.read(v); } else screen.ask(); }
-            if (on || road) on = owner(p) && on;
+            if (on || road) on = (pair ? pairOwner(p, now) : owner(p)) && on;
             if (!Keys.known) Keys.who();
             if (now / 10000 != (now - 2000) / 10000) ownFilter = screen.ownFilter();
         }
-        boolean supported = screen.supported();
+        boolean modern = screen.supported();
+        int both = modern ? -1 : screen.pair();
+        pair = both >= 0;
+        lo = p.getInt("lo", -1); hi = p.getInt("hi", -1);
+        if (setting && pair) { saw(both >> 8); saw(both & 255); }
+        boolean setup = pair && (setting || hi - lo < 3), supported = modern || pair && !setup;
+        if (since < 0) since = now;
         double l = Double.NaN, want = Double.NaN;
-        if (raw >= 0) {
-            l = light.of(raw);
+        // a car that never tells of its light sensor: its own day or night, as two amounts of light
+        boolean guess = raw < 0 && now - since > 60000 && day != null;
+        light1 = raw >= 0 ? light.of(raw) : guess ? day ? 300 : 2 : Double.NaN;
+        if (!Double.isNaN(light1)) {
+            l = light1;
             lesson.light(now, l);
             lately = lesson.lately(now, 10000);
             if (l < Light.DAY) lightSince = -1; else if (lightSince < 0) lightSince = now;
@@ -267,10 +340,11 @@ public final class Keeper extends Service {
         if (!ours || !supported) {
             if (had[0] != 0) release();
             steady = new Steady(); settings();
-            if (!supported) trouble = Screen.error != null ? Screen.error : "This head unit doesn't set its screen by the light sensor";
+            if (setup) trouble = "Needs its one-time setup";
+            else if (!supported) trouble = Screen.error != null ? Screen.error : "This head unit doesn't set its screen by the light sensor";
         } else if (new File(getFilesDir(), RELEASED).exists()) {
             trouble = "Being removed";
-        } else if (raw < 0) {
+        } else if (Double.isNaN(l)) {
             trouble = "Waiting for the light sensor";
         } else {
             if (Double.isNaN(steady.out())) steady.begin(beginAt(want));
@@ -279,8 +353,8 @@ public final class Keeper extends Service {
             if (road) out = Math.max(5, Math.min(40, p.getInt("roadLevel", 10)));
             if (trying) out = tryLevel;
             if (!Double.isNaN(out) && take(now)) {
-                int v = Math.max(screen.least(), Math.min(100, (int) Math.round(out)));
-                if (v != sent && screen.level(v)) { sent = v; sentAt = now; }
+                int v = Math.max(pair ? 1 : screen.least(), Math.min(100, (int) Math.round(out)));
+                if (v != sent && set(v)) { sent = v; sentAt = now; }
                 if (trying || !road && Math.abs(steady.out() - steady.target()) > 0.5) next = 250;
             }
             if (fighting) trouble = "Something else keeps setting the screen";
@@ -289,7 +363,8 @@ public final class Keeper extends Service {
         State s = new State();
         if (extras(p, now, l, s)) next = 250;
         log(now, l, want, ours, s);
-        s.running = true; s.on = on; s.supported = supported; s.raw = raw; s.light = l; s.wanted = want;
+        s.running = true; s.on = on; s.supported = modern || pair; s.pair = pair; s.setup = setup; s.setting = setting; s.guess = guess; s.both = both;
+        s.lo = setting ? seenLo : lo; s.hi = setting ? seenHi : hi; s.raw = raw; s.light = l; s.wanted = want;
         s.level = ours ? sent : -1; s.road = road; s.mod = Keys.mod; s.key = new boolean[] { Keys.ours(0), Keys.ours(1) }; s.least = screen.least(); s.target = steady.target(); s.held = steady.held();
         s.dimsIn = on ? steady.dimsIn(now, Boolean.TRUE.equals(park)) : -1;
         s.carAuto = p.getBoolean("carAuto", false); s.park = park; s.day = day; s.trouble = trouble;
@@ -298,10 +373,14 @@ public final class Keeper extends Service {
         return open ? Math.min(next, 500) : next;
     }
 
-    private double beginAt(double want) { int v = screen.level(); return v > 0 && screen.mode() == Screen.HAND ? v : want; }
+    private double beginAt(double want) {
+        if (pair) { int b = screen.pair(); return b < 0 ? want : percent(Boolean.FALSE.equals(day) ? b & 255 : b >> 8); }
+        int v = screen.level(); return v > 0 && screen.mode() == Screen.HAND ? v : want;
+    }
 
     /** the screen is ours to set: what the car had is kept first. False while it can't be, or something else keeps taking it */
     private boolean take(long now) {
+        if (pair) return had[0] == Screen.PAIR || note(Screen.PAIR, screen.pair(), had[2]);
         int m = screen.mode();
         if (m == Screen.HAND && had[0] != 0) return !fighting;
         if (fighting) return false;
@@ -318,8 +397,12 @@ public final class Keeper extends Service {
     /** the screen back to the car, as it had it */
     private void release() {
         boolean ok = true;
-        if (had[0] == Screen.HAND && had[1] > 0) ok = screen.level(had[1]);
-        ok &= screen.mode(had[0]);
+        if (had[0] == Screen.PAIR) ok = screen.pair(had[1]);
+        else {
+            if (had[0] == Screen.HAND && had[1] > 0) ok = screen.level(had[1]);
+            ok &= screen.mode(had[0]);
+        }
+        rawSent = -1;
         if (ok) note(0, -1, had[2]);
         sent = -1;
     }
@@ -445,7 +528,7 @@ public final class Keeper extends Service {
 
     /** light.csv: every change in the reading, at most one a second; about 2 MB kept. Nothing about where or how fast */
     private void log(long now, double l, double want, boolean on, State x) {
-        if (now - lastLog < 950 || raw < 0) return;
+        if (now - lastLog < 950 || Double.isNaN(l)) return;
         String s = String.format(Locale.US, "%d,%.0f,%.0f,%.0f,%d,%s,%s,%d,%s,%s", raw, l, want, steady.target(), on ? sent : -1,
             day == null ? "" : day ? "day" : "night", park == null ? "" : park ? "P" : "", x.tint >>> 24, x.camera ? "camera" : "", x.phone ? "phone" : "");
         if (!s.equals(logged)) {

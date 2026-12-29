@@ -255,6 +255,7 @@ final class Panel extends View {
     private void brightness(Canvas c) {
         final float l = R + 80, r = wide - 60;
         toggle(c, "Steady brightness", l, r, 24, "on", s.on);
+        if (s.setup) { setup(c, l, r); return; }
         final double[] hint = s.on ? Keeper.hint(getContext()) : null;
         boolean is = s.level > 0 && (s.on || s.road);
         figure(c, is ? String.valueOf(s.level) : s.on ? "–" : "Off", is,
@@ -280,8 +281,27 @@ final class Panel extends View {
         }
         int extra = prefs.getInt("extra", 0);
         step(c, "Extra dim", extra == 0 ? "Off" : extra + "%", l, r, 512, "extra", Shade.EXTRA, extra);
+        if (s.pair) {
+            button(c, "Set the range again", l, 612, r, 684, false, parked() ? new Tap() { public void go() { Keeper.setup(true); } } : null);
+            return;
+        }
         text(c, "Darker than the car goes, only", l, 624, 26, SOFT, Paint.Align.LEFT, false);
         text(c, "when it's dark outside.", l, 660, 26, SOFT, Paint.Align.LEFT, false);
+    }
+
+    /** an older car: how far its own slider goes, once */
+    private void setup(Canvas c, float l, float r) {
+        boolean far = s.hi - s.lo >= 3;
+        text(c, "One-time setup", l, 160, 30, INK, Paint.Align.LEFT, true);
+        String[] t = !s.setting ? new String[] { "Your car has one brightness for day", "and one for night, and jumps between", "them. Dimwit can smooth that out, but", "needs to know how far they go." }
+            : new String[] { "1. Open the car's Display settings.", "2. Move a brightness slider all the", "    way down. Wait two seconds.", "3. All the way up. Wait again.", "4. Come back here and tap Done." };
+        for (int i = 0; i < t.length; i++) text(c, t[i], l, 204 + i * 36, 26, SOFT, Paint.Align.LEFT, false);
+        if (!s.setting) button(c, "Start", l, 372, r, 444, true, parked() ? new Tap() { public void go() { Keeper.setup(true); } } : null);
+        else {
+            text(c, s.hi < s.lo ? "Seen so far: nothing" : "Seen so far: " + s.lo + " to " + s.hi, l, 410, 30, far ? SUN : INK, Paint.Align.LEFT, true);
+            button(c, far ? "Done" : "Cancel", l, 440, r, 512, far, new Tap() { public void go() { Keeper.setup(false); } });
+        }
+        text(c, "Day " + (s.both >> 8) + ", night " + (s.both & 255) + ", light " + (s.raw < 0 ? "none yet" : String.valueOf(s.raw)), l, 676, 26, SOFT, Paint.Align.LEFT, false);
     }
 
     private void warmth(Canvas c) {
@@ -397,7 +417,7 @@ final class Panel extends View {
         if (s.held) return new String[] { "You set this level. It stays until", "the light really changes." };
         if (s.dimsIn > 0 && s.level > s.wanted) return new String[] { "It got darker. Dims in " + s.dimsIn + " s", "if it stays that way." };
         if (!Double.isNaN(s.target) && Math.abs(s.target - s.level) > 1) return new String[] { s.target < s.level ? "Dimming" : "Brightening" };
-        return new String[] { "Steady" };
+        return s.guess ? new String[] { "Steady. No light readings, so it goes", "by the car's own day and night." } : new String[] { "Steady" };
     }
 
     private String[] wrap(String t) {

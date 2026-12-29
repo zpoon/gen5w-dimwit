@@ -30,8 +30,12 @@ public final class Restore {
             Object v = Class.forName("com.hkmc.setup.IVideoSetupService$Stub").getMethod("asInterface", IBinder.class).invoke(null, b);
             Class<?> k = Class.forName("com.hkmc.setup.IVideoSetupService");
             int[] was = was(l);
+            if (was[0] == Screen.PAIR) {
+                k.getMethod("setDimmingBrightness", int.class, int.class).invoke(v, 2, was[1] & 255);
+                k.getMethod("setDimmingBrightness", int.class, int.class).invoke(v, 1, was[1] >> 8);
+            } else if (!Boolean.TRUE.equals(k.getMethod("isNewLightSensorOn").invoke(v))) was[0] = 0;   // it has no such mode
             if (was[0] == Screen.HAND) k.getMethod("setManualBrightness", int.class).invoke(v, was[1] * 10);
-            if (was[0] != 0) k.getMethod("setNewBrightnessSettingOption", int.class).invoke(v, was[0]);
+            if (was[0] == Screen.AUTO || was[0] == Screen.HAND) k.getMethod("setNewBrightnessSettingOption", int.class).invoke(v, was[0]);
             if (was[2] >= 0) k.getMethod("setDim", int.class).invoke(v, was[2]);
             taken.delete();
             said = "the screen is the car's again";
@@ -39,7 +43,7 @@ public final class Restore {
         System.out.println(said);
     }
 
-    /** "mode,level,look" as noted before we changed it; mode 0 and look -1: not ours. Not readable: the car's own automatic, both */
+    /** "mode,level,look" as noted before we changed it; mode 3: level is both of the older cars' levels (Screen.pair). Mode 0 and look -1: not ours. Not readable: the car's own automatic, both */
     static int[] was(String s) {
         try {
             String[] x = s.trim().split(",");
@@ -47,6 +51,7 @@ public final class Restore {
             if (m == 0 && d >= 0 && d <= 3) return new int[] { 0, -1, d };
             if (d < 0 || d > 3) d = -1;
             if (m == Screen.HAND && l >= 1 && l <= 100) return new int[] { m, l, d };
+            if (m == Screen.PAIR && l >= 0 && l <= 65535) return new int[] { m, l, d };
             if (m == Screen.AUTO) return new int[] { m, -1, d };
         } catch (RuntimeException e) { }
         return new int[] { Screen.AUTO, -1, 0 };

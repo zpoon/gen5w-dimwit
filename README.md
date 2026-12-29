@@ -23,12 +23,12 @@ dims when it has really been dark for a while (a minute, unless you choose other
 
 Curves can only be changed in Park.
 
-**Not tested on a car yet.** No car model is ruled out, as the car itself says what it has:
+**Being tested; not confirmed on a car yet.** No car model is ruled out, as the car itself says what it has:
 
 | Car | Expected |
 |---|---|
-| Gen5W with the newer light sensor (likely Ioniq 5, Ioniq 6, EV6 and other recent models) | Everything should work |
-| Gen5W with the older sensor | Dimwit says so and leaves the brightness alone. Warmth and the steady look may work |
+| Gen5W with the newer light sensor | Everything should work |
+| Gen5W with one brightness for day and one for night (a US 2023 Ioniq 5 SEL is one) | Everything should work, after a one-time setup: Dimwit has to see how far the car's own slider goes |
 | Genesis | Unknown |
 | ccNC, Display Audio | Not supported |
 

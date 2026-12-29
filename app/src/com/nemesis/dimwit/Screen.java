@@ -9,10 +9,13 @@ import java.lang.reflect.InvocationTargetException;
  * The head unit's own screen brightness (com.hkmc.setup.VideoSetupManager) and light sensor (com.hkmc.cluster.ClusterManager),
  * by name, as the car's display settings use them. Review: notes/brightness.md. Only these are ever set:
  *   setNewBrightnessSettingOption(1 automatic | 2 by hand), setManualBrightness(level x 10), setDim(0 to 3)
+ * and on a car with the older sensor (a US 2023 Ioniq 5 SEL is one): setDimmingDayBrightness, setDimmingNightBrightness
  * Calls can wait on the car's services: never on the main thread.
  */
 final class Screen {
     static final int AUTO = 1, HAND = 2;
+    /** ours, not the car's: the older way, one level for day and one for night (pair) */
+    static final int PAIR = 3;
     static volatile String error;
 
     private final Object video, cluster, filter;
@@ -49,6 +52,22 @@ final class Screen {
 
     /** this head unit sets its screen by the car's light sensor, the kind these calls are for */
     boolean supported() { return Boolean.TRUE.equals(call(video, "isNewLightSensorOn")); }
+
+    /** the day and the night level, day * 256 + night, in the car's own numbers; -1 not readable */
+    int pair() {
+        int d = number(call(video, "getDimmingDayBrightness"), -1), n = number(call(video, "getDimmingNightBrightness"), -1);
+        return d < 0 || n < 0 || d > 255 || n > 255 ? -1 : d << 8 | n;
+    }
+
+    /** Sets both. The one in use last: the display goes by the last it was told */
+    boolean pair(int v) {
+        if (v < 0 || v > 65535) return false;
+        int look = look();
+        boolean day = look == 1 || look != 2 && !Boolean.FALSE.equals(day());
+        String[] m = { "setDimmingDayBrightness", "setDimmingNightBrightness" };
+        int[] x = { v >> 8, v & 255 };
+        return call(video, m[day ? 1 : 0], x[day ? 1 : 0]) != null & call(video, m[day ? 0 : 1], x[day ? 0 : 1]) != null;
+    }
 
     int mode() { return number(call(video, "getNewBrightnessSettingOption"), -1); }
 

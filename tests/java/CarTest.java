@@ -71,6 +71,35 @@ public class CarTest {
         check("com.example.mine".equals(SystemProperties.all.get("persist.sys.key.custom")) && Keys.NONE[1].equals(SystemProperties.all.get("persist.sys.key.swrccustom")), "off: what they did before");
     }
 
+    static int day() { return VideoSetupManager.dayLevel; }
+    static int night() { return VideoSetupManager.nightLevel; }
+
+    /** a car with the older sensor: a level for day and one for night, and a jump between them */
+    static void older() {
+        on(false); VideoSetupManager.light = false; VideoSetupManager.dayLevel = 18; VideoSetupManager.nightLevel = 6; VideoSetupManager.mode = 1; Keeper.prefs(new Context()).edit().putString("curve0", "").commit();
+        on(true); sensor(1000, 10);
+        check(Keeper.state.setup && Keeper.state.supported && day() == 18 && night() == 6 && !f("taken").exists(), "older car: asks for its setup, touches nothing");
+        Keeper.setup(true); Handler.run(2000); VideoSetupManager.nightLevel = 0; Handler.run(3000); VideoSetupManager.nightLevel = 20; Handler.run(3000);
+        check(Keeper.state.lo == 0 && Keeper.state.hi == 20, "sees the slider's ends");
+        Keeper.setup(false); Handler.run(8000);
+        check(Keeper.prefs(new Context()).getInt("hi", 0) == 20 && "3,4614,-1".equals(Keeper.line(f("taken"))), "done: the levels from before are what's kept: " + Keeper.line(f("taken")));
+        int d = day();
+        check(d >= 19 && night() == d && VideoSetupManager.mode == 1, "day: both levels by the curve, so the car's jump changes nothing");
+        int n = VideoSetupManager.sets; for (int i = 0; i < 10; i++) { VideoSetupManager.bright = false; sensor(258, 5); VideoSetupManager.bright = true; sensor(1000, 8); }
+        check(VideoSetupManager.sets == n, "ten bridges: not one command");
+        VideoSetupManager.bright = false; sensor(258, 120); check(day() == night() && day() >= 5 && day() <= 8, "night: both down (" + day() + " of 20)");
+        VideoSetupManager.nightLevel = 12; Handler.run(5000); check(Keeper.state.held && day() == 12 && night() == 12, "moved by hand: kept, for both");
+        Keeper.changed(); Handler.run(9000); press(); check(Keeper.state.road && day() <= 2, "dark road"); press(); Keeper.answer(new Context(), false);
+        on(false); Handler.run(2000); check(day() == 18 && night() == 6 && !f("taken").exists(), "off: the car's own two levels are back");
+        int[] w = Restore.was("3,4614,-1"); check(w[0] == 3 && w[1] >> 8 == 18 && (w[1] & 255) == 6, "Restore reads them");
+        // and one whose light sensor says nothing
+        stop(); ClusterManager.last = 0; VideoSetupManager.bright = true; start(); on(true); Handler.run(30000); check(day() == 18, "no readings: waits a minute");
+        Handler.run(45000); check(Keeper.state.guess && day() >= 17 && night() == day(), "then goes by the car's day and night");
+        n = VideoSetupManager.sets; VideoSetupManager.bright = false; Handler.run(20000); VideoSetupManager.bright = true; Handler.run(20000); check(VideoSetupManager.sets == n, "and waits out its flips too");
+        VideoSetupManager.bright = false; Handler.run(120000); check(day() < 9, "night by the car's word: down"); on(false); Handler.run(2000);
+        VideoSetupManager.light = true; VideoSetupManager.dayLevel = VideoSetupManager.nightLevel = -1; VideoSetupManager.bright = true;
+    }
+
     /** the tint and the light or dark look, with brightness off: each works by itself */
     static void extras() {
         sensor(1000, 70); stop(); PgsManager.down = true; start(); set("warm", true);
@@ -118,6 +147,7 @@ public class CarTest {
         VideoSetupManager.dim = 1; Handler.run(3000);
         check(VideoSetupManager.dim == 1 && !Keeper.state.themeOn && Keeper.state.themeOff && !f("taken").exists(), "the owner picks a look in the car's settings: theirs stays, ours goes off");
         roads();
+        older();
         set("warm", true); sensor(257, 90); check(over() != 0, "warm again"); stop(); Handler.run(100); check(over() == 0, "stopped: no tint left behind");
         int[] a = Restore.was("0,-1,0"), b = Restore.was("2,37,-1"), c = Restore.was("rubbish"), e = Restore.was("1,-1,3");
         check(a[0] == 0 && a[2] == 0 && b[0] == 2 && b[1] == 37 && b[2] == -1 && c[0] == 1 && c[2] == 0 && e[0] == 1 && e[2] == 3, "Restore reads what was noted");
