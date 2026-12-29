@@ -509,7 +509,17 @@ public final class Keeper extends Service {
         return dark && goal != mine;
     }
 
-    static final double VEIL = 0.71;       // where day under it is as bright as night: measured on Nick's car, day at 20 and night at 14
+    /**
+     * How dark the veil has to be for day under it to look as bright as night, by where the car's slider is at night. Measured on
+     * Nick's car (videos, 2026-12-29): 0.71 at 14, 0.45 at 20. In between and below a straight line, which is a guess
+     */
+    static double veil(int slider) { return slider < 1 ? 0.71 : Math.max(0.35, Math.min(0.8, 0.71 - (slider - 14) * 0.26 / 6)); }
+
+    private double veil(SharedPreferences p) {
+        if (most < 1) return veil(-1);      // no slider on this car, or not for apps
+        return veil(p.getBoolean("cluster", false) && had[3] >= 1 ? Math.min(most, p.getInt("clusterNight", had[3])) : screen.cluster());
+    }
+
     private static final long[] DOWN = { 12000, 6000, 3000 };
     private static final long LIFT = 1800;
     private long dayAt = -1;             // the veil put on for the day; the car switches once it is on the screen
@@ -527,7 +537,7 @@ public final class Keeper extends Service {
             if (screen.look() == 1) { if (dayAt >= 0) { dayAt = -1; tint.veil(0, LIFT); } return false; }
             if (dayAt < 0) {
                 dayAt = now; veiled = false;
-                tint.veil(VEIL, new Runnable() { @Override public void run() {
+                tint.veil(veil(p), new Runnable() { @Override public void run() {
                     h.post(new Runnable() { @Override public void run() { veiled = true; h.removeCallbacks(tick); tick.run(); } });   // there, so there is never a second round of ticks
                 } });
                 return false;
@@ -540,7 +550,7 @@ public final class Keeper extends Service {
         if (screen.look() == 2) return false;
         if (turnAt < 0) {
             long down = DOWN[Math.max(0, Math.min(2, p.getInt("fade", 1)))];
-            tint.veil(VEIL, down); turnAt = now + down;
+            tint.veil(veil(p), down); turnAt = now + down;
         }
         if (now < turnAt) return false;
         turnAt = -1;

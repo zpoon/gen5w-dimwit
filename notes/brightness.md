@@ -39,6 +39,7 @@ Read from US Ioniq 5 firmware 260903 (method names checked on the six US builds 
 
 - In the camera's light: day 1, night 0.30. Under the full veil (80 %) day went down to 0.15, then the car switched with the veil still on: under 0.01 for 0.3 s, and the veil's 0.7 s lift brought it to 0.30. Night's 0.30 was passed with the veil at 71 to 73 %.
 - So from beta.20 the veil ends at 71 % and goes in the same moment as the switch. The car's light changes within a few hundredths of a second of `setDim`.
+- Again with beta.26, night at 20 too (a video, fade 3 s): the fade is smooth and ends at 0.146 of day, then night at 0.53: a jump up. Day under the veil passed 0.53 with the veil at 0.45. So from beta.27 the veil goes by the night's place on the slider (`Keeper.veil`): 0.71 at 14, 0.45 at 20, a straight line through them. The switch itself takes one frame of the video (1/30 s) in which both are on.
 
 ## A step between day and night (Nick, 2026-12-29)
 
