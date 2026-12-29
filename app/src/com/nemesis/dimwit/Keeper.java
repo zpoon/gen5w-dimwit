@@ -84,7 +84,9 @@ public final class Keeper extends Service {
     private long since = -1;
     private boolean lit;                      // the sensor has said something else than 0, ever
     private Curve curve = Curve.first(0);
-    private int raw = -1, sent = -1, took;
+    private static final int MISSED = 5;
+    private int raw = -1, sent = -1, took, unanswered;
+    private long askedAt = -10000;
     private long tookAt, tryUntil, lastLog, lastSlow, lastBin, sentAt;
     private double tryLevel;
     private boolean tryWarm;
@@ -109,7 +111,7 @@ public final class Keeper extends Service {
 
     private final BroadcastReceiver sensor = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) {
-            if (SENSOR.equals(i.getAction())) { int v = i.getIntExtra("VALUE", -1); if (Light.valid(v)) { raw = v; light.read(v); } }
+            if (SENSOR.equals(i.getAction())) { int v = i.getIntExtra("VALUE", -1); if (Light.valid(v)) { raw = v; light.read(v); unanswered = 0; } }
             else sent = -1;   // the screen came on: say the level again
         }
     };
@@ -249,7 +251,10 @@ public final class Keeper extends Service {
         if (now - lastSlow >= 2000 || lastSlow == 0) {
             lastSlow = now;
             park = Screen.park(); day = screen.day();
-            if (raw < 0) { int v = screen.light(); if (v > 0) { raw = v; light.read(v); } else screen.ask(); }
+            // The car tells its reading when asked, and hardly ever by itself: an EV6 that was asked once stayed at a garage's light, then at
+            // the afternoon's, for a whole drive (its log, 2026-12-29). Often while something here goes by it, else now and then, for the star key and the log
+            boolean used = !pair && (on || road || open || p.getBoolean("warm", false) || p.getInt("extra", 0) > 0 || p.getBoolean("theme", false));
+            if (raw < 0 || used || now - askedAt >= 10000) { askedAt = now; if (unanswered < 1000) unanswered++; screen.ask(); }
             if (on || road) on = (pair || owner(p)) && on;
             if (!Keys.known) Keys.who();
             if (now / 10000 != (now - 2000) / 10000) ownFilter = screen.ownFilter();
@@ -263,8 +268,9 @@ public final class Keeper extends Service {
         // A car that never tells of its light sensor, or only ever said 0 (a US 2023 Ioniq 5 at night: dark, or nothing?): its own
         // day or night, as two amounts of light. A 0 is believed once there has been anything else, or it would be night all day
         if (raw > 0 && !lit) { lit = true; p.edit().putBoolean("lit", true).commit(); }
-        boolean real = raw > 0 || raw == 0 && lit;
-        boolean guess = !real && day != null && (pair || now - since > 60000);
+        boolean silent = raw >= 0 && unanswered > MISSED;       // an old reading is worse than none: by the car's own day or night then
+        boolean real = !silent && (raw > 0 || raw == 0 && lit);
+        boolean guess = !real && day != null && (pair || silent && lit || now - since > 60000);
         light1 = real ? light.of(raw) : guess ? day ? 300 : 2 : Double.NaN;
         if (!Double.isNaN(light1)) {
             l = light1;

@@ -18,7 +18,7 @@ import java.io.File;
 public class CarTest {
     static int bad;
     static void check(boolean ok, String what) { System.out.println((ok ? "ok   " : "FAIL ") + what + (ok ? "" : "  [mode " + VideoSetupManager.mode + ", level " + VideoSetupManager.level + ", " + Keeper.state.trouble + "]")); if (!ok) bad++; }
-    static void sensor(int raw, double seconds) { ClusterManager.last = raw; Context.broadcast(new Intent(Keeper.SENSOR).putExtra("VALUE", raw)); Handler.run((long) (seconds * 1000)); }
+    static void sensor(int raw, double seconds) { ClusterManager.last = raw; Handler.run((long) (seconds * 1000)); }
     static File f(String n) { return new File(new Context().getFilesDir(), n); }
     static void on(boolean v) { Keeper.prefs(new Context()).edit().putBoolean("on", v).putBoolean("carAuto", false).commit(); Keeper.changed(); }
     static Keeper k;
@@ -220,14 +220,21 @@ public class CarTest {
 
         start(); sensor(1000, 30);
         check(VideoSetupManager.mode == 1 && VideoSetupManager.sets == 0 && !f("taken").exists(), "off: the car's screen isn't touched");
-        stop(); ClusterManager.last = 0; start(); on(true); Handler.run(20000);
+        stop(); ClusterManager.last = 0; ClusterManager.silent = true; start(); on(true); Handler.run(20000);
         check(VideoSetupManager.mode == 1 && VideoSetupManager.sets == 0 && ClusterManager.asked > 0, "on, but no reading from the sensor yet: not touched");
+        ClusterManager.silent = false;
         sensor(1000, 10);
         int day = VideoSetupManager.level;
         check(VideoSetupManager.mode == 2 && day > 900 && "1,-1,0".equals(Keeper.line(f("taken"))), "a reading: the screen is ours, and what the car had is kept");
         int n = VideoSetupManager.sets;
         for (int i = 0; i < 20; i++) { sensor(262, 6); sensor(1000, 8); }
         check(VideoSetupManager.level == day && VideoSetupManager.sets == n, "20 bridges: not one command");
+        int asked = ClusterManager.asked; Handler.run(60000); check(ClusterManager.asked - asked >= 25 && ClusterManager.asked - asked <= 35, "in use: asked for a reading every 2 s (" + (ClusterManager.asked - asked) + " in a minute)");
+        // out of a garage, and the sensor goes quiet: not left at the garage's level in daylight
+        sensor(259, 120); int dark = VideoSetupManager.level; VideoSetupManager.bright = true; ClusterManager.silent = true; Handler.run(40000);
+        check(dark < 400 && VideoSetupManager.level > 700 && Keeper.state.guess, "no answers any more: by the car's own day (" + dark / 10 + " to " + VideoSetupManager.level / 10 + " %)");
+        ClusterManager.silent = false; sensor(1000, 20); check(!Keeper.state.guess && VideoSetupManager.level == day, "answers again: by the sensor");
+        n = VideoSetupManager.sets;
         sensor(258, 120);
         check(VideoSetupManager.level < 400 && VideoSetupManager.sets - n < 80, "night: dimmed in a fade (" + VideoSetupManager.level / 10 + " %, " + (VideoSetupManager.sets - n) + " steps)");
         sensor(1000, 10);

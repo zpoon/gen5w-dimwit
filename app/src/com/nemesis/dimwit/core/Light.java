@@ -33,7 +33,7 @@ public final class Light {
     /** a reading from the car: how much light it is */
     public int read(int raw) {
         any = true;
-        if (raw < SECOND && low < SURE) low++;
+        if (raw > 0 && raw < SECOND && low < SURE) low++;     // a 0 tells nothing: either type says it when it knows nothing
         int l = of(raw);
         while (l > most && most < 65535) most = most * 2 + 1;
         return l;

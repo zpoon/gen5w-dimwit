@@ -36,6 +36,8 @@ public class CoreTest {
         Light b = new Light("");
         for (int r : new int[] { 300, 46, 5, 5 }) b.read(r);
         check(b.of(5) == 5 && b.of(300) == 300, "light: a sensor counted from 0");
+        Light ev6 = new Light(null); for (int r : new int[] { 0, 3, 3, 3, 337, 658, 0 }) ev6.read(r); check(ev6.of(658) == 658 && ev6.of(3) == 3, "light: a US EV6 (3 in a garage, 658 on a December afternoon)");
+        Light none = new Light(null); for (int i = 0; i < 50; i++) none.read(0); check(none.of(300) == 44, "light: only zeros don't choose a scale");
         Light once = new Light(null);
         once.read(400); once.read(0); once.read(400);
         check(once.of(300) == 44, "light: one stray 0 doesn't change the scale");

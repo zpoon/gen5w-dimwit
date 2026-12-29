@@ -111,9 +111,7 @@ final class Screen {
     /** the car's own idea of day (true) or night, for the log; null not known */
     Boolean day() { Object v = call(video, "getIlluminateStatus"); return v instanceof Boolean ? (Boolean) v : null; }
 
-    /** the sensor's last reading; -1 none. 0 is also what it says before the first one, so that isn't taken here */
-    int light() { int v = number(call(cluster, "getBrightnessSensorSingalValue"), -1); return v > 0 ? v : -1; }   // "Singal" is the car's spelling
-
+    /** the light sensor's reading, please: it comes as a broadcast (Keeper.SENSOR). What the car's service has kept may be hours old, so that isn't used */
     void ask() { call(cluster, "requestBrightnessSensorValue"); }
 
     /** true in Park, false not, null not readable (the system service's getGearPStatus, a plain getter) */
