@@ -28,3 +28,8 @@ Read from US Ioniq 5 firmware 260903 (method names checked on the six US builds 
 
 - Into the day the car's light changed at once, and the veil put on in the same go was seen 0.1 s later: a flash, then darker, then up. The window has to be put up first, which takes that long. From beta.17 the window is up beforehand (as good as clear), the veil goes on, and the car is told 70 ms later (250 if the window wasn't up).
 - Night at level 5 (of 0 to 20) is far darker than day at 5 under a 60 % veil: 80 % from beta.17. After the switch to night the veil goes in 0.7 s instead of 1.8, as both together were very dark.
+
+## The car's own Brightness slider on Nick's car (2026-12-29)
+
+- Settings > Display has one slider (it showed 15), no day and night. Set to 15 by day, `getDimmingDayBrightness`/`getDimmingNightBrightness` stayed 5 and 5, and Dimwit's Steady cluster row, which follows the rheostat, read 15. So the slider most likely is the rheostat (`setRheostatLevel`, 1 to 20), for the center screen as well as the cluster: then the "night level" in Steady cluster dims both. Waiting for his test: that row's minus at night, watching the center screen.
+- The two 5s are not what an owner sets, so the page's "How bright" row (day 5, night 5) misleads: to be replaced once that's known.
