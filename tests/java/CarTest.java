@@ -137,7 +137,6 @@ public class CarTest {
         VideoSetupManager.bright = true; Handler.run(9000); stop(); start(); Handler.run(4000);
         check(lv() == 20 && Keeper.line(f("taken")).endsWith(",8"), "cluster: a restart by day still knows their 8");
         on(false); Handler.run(2000); check(lv() == 8, "cluster: and gives it back");
-        Keeper.open = true; Handler.run(3000); Keeper.open = false; check(Keeper.state.lamps.startsWith("not ") && Keeper.state.trouble == null, "a car without the lamp readings: said so, and nothing else");
         com.hkmc.micom.VehicleInfoManager.off = 1; on(true); Handler.run(15000); check(Keeper.prefs(new Context()).getInt("clusterNight", 0) == 8, "cluster: a car that takes one less isn't the owner");
         com.hkmc.micom.VehicleInfoManager.off = 0; on(false); Handler.run(2000); check(lv() == 8, "cluster: theirs after that too");
         int[] w = Restore.was("0,-1,0,8"), x = Restore.was("0,-1,-1,8"), y = Restore.was("0,-1,0"); check(w[2] == 0 && w[3] == 8 && x[0] == 0 && x[2] == -1 && x[3] == 8 && y[3] == -1, "Restore reads it");

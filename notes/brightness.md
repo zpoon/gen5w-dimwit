@@ -44,4 +44,5 @@ Read from US Ioniq 5 firmware 260903 (method names checked on the six US builds 
 
 - With the sensor in shadow, not covered: the headlights come on and, with Steady brightness off, the center screen gets a little darker, while the car still says day (`getIlluminateStatus`). With Steady brightness on, the held day look holds this too. The instrument cluster dims there too, held or not (Nick).
 - No use on his car (beta.21): `VehicleInfoManager.getAvTailStatus()` is only day or night the other way round (true by day and in shadow, false at night), and `getClusterBrightness()` always says 1.
-- Tried next, from beta.22: the outside lamps from the telematics service (`Lamps`, `tm_hscan_service`: `getCGW5_HeadLampStatus`, `getLeftLowLampStatus`, ...), plain getters. They may be the lamps' faults rather than whether they're on. If one follows the headlights: a brightness for dusk between day and night.
+- Nor the lamps from the telematics service (beta.22: `tm_hscan_service`, `getAFLS11_`/`getCGW5_`/`getCGWCP6_HeadLampStatus`, the low, front and rear ones): 3 0 3 and zeros in full light, in shadow and covered. Faults, most likely.
+- So no way known to see this step, and no dusk brightness. The held day look keeps it off the center screen; on the cluster only a high day place on the slider makes it small.

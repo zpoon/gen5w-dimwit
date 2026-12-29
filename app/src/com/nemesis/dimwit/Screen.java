@@ -90,7 +90,6 @@ final class Screen {
             int v = number(call(video, m), Integer.MIN_VALUE); if (v != Integer.MIN_VALUE) to.put("(" + m + ")", String.valueOf(v));
         }
         int k = cluster(); if (k >= 0) to.put("(cluster)", String.valueOf(k));
-        to.put("(lamps)", Lamps.read().replace(',', ' '));
         error = e;
     }
 

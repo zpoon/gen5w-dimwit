@@ -10,8 +10,6 @@
   <!-- this head unit checks GET_TASKS inside Activity.finish(): without it Back can crash the app -->
   <uses-permission android:name="android.permission.GET_TASKS" />
   <application android:label="Dimwit" android:icon="@drawable/ic_launcher" android:allowBackup="false">
-    <!-- the car's lamps (Lamps), where the car has them -->
-    <uses-library android:name="com.hkmc.ext.hcan" android:required="false" />
     <activity android:name=".MainActivity" android:exported="true" android:label="Dimwit"
         android:theme="@android:style/Theme.Black.NoTitleBar" android:screenOrientation="landscape">
       <intent-filter>

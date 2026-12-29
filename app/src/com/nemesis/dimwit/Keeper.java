@@ -51,7 +51,7 @@ public final class Keeper extends Service {
         boolean pair, guess; int both = -1;     // pair: a car with only a day and a night brightness, both: those; guess: no light readings, its day or night instead
         boolean road, mod; boolean[] key = new boolean[2];     // road: dark road mode; key: which star keys are ours
         double warmth = Double.NaN, warmthWanted = Double.NaN; int tint;
-        Boolean park, day; String lamps;      // lamps: the car's outside lamps, Lamps
+        Boolean park, day;
         String trouble;
         Light scale = new Light(null);
         float[] been = new float[BINS];
@@ -64,7 +64,6 @@ public final class Keeper extends Service {
     private Handler h;
     private Screen screen;
     private final Slider slider = new Slider();
-    private String lamps;
     private Light light;
     private Steady steady = new Steady();
     // the warmth (as how cool: 100 untouched), the extra dimming (100: none) and the light or dark look (100 day, 0 night) wait the same way
@@ -249,7 +248,6 @@ public final class Keeper extends Service {
         if (now - lastSlow >= 2000 || lastSlow == 0) {
             lastSlow = now;
             park = Screen.park(); day = screen.day();
-            lamps = pair && openAt >= 0 && now - openAt < 600000 ? Lamps.read() : null;
             if (raw < 0) { int v = screen.light(); if (v > 0) { raw = v; light.read(v); } else screen.ask(); }
             if (on || road) on = (pair || owner(p)) && on;
             if (!Keys.known) Keys.who();
@@ -313,7 +311,7 @@ public final class Keeper extends Service {
         s.running = true; s.on = on; s.supported = supported; s.pair = pair; s.guess = guess; s.both = both; s.raw = raw; s.light = l; s.wanted = want;
         s.level = ours ? sent : -1; s.road = road; s.mod = Keys.mod; s.key = new boolean[] { Keys.ours(0), Keys.ours(1) }; s.least = screen.least(); s.target = steady.target(); s.held = steady.held();
         s.dimsIn = on ? (pair ? look : steady).dimsIn(now, Boolean.TRUE.equals(park)) : -1;
-        s.carAuto = p.getBoolean("carAuto", false); s.park = park; s.day = day; s.lamps = lamps; s.trouble = trouble;
+        s.carAuto = p.getBoolean("carAuto", false); s.park = park; s.day = day;  s.trouble = trouble;
         if (open) openAt = now;
         if (pair && openAt >= 0 && now - openAt < 600000) watch(now);
         s.slider = slider.moved(); s.brights = slider.all();
@@ -607,8 +605,8 @@ public final class Keeper extends Service {
     /** light.csv: every change in the reading, at most one a second; about 2 MB kept. Nothing about where or how fast */
     private void log(long now, double l, double want, boolean on, State x) {
         if (now - lastLog < 950 || Double.isNaN(l)) return;
-        String s = String.format(Locale.US, "%d,%.0f,%.0f,%.0f,%d,%s,%s,%d,%s,%s,%s", raw, l, want, steady.target(), on ? sent : -1,
-            day == null ? "" : day ? "day" : "night", park == null ? "" : park ? "P" : "", x.tint >>> 24, x.camera ? "camera" : "", x.phone ? "phone" : "", lamps == null ? "" : lamps);
+        String s = String.format(Locale.US, "%d,%.0f,%.0f,%.0f,%d,%s,%s,%d,%s,%s", raw, l, want, steady.target(), on ? sent : -1,
+            day == null ? "" : day ? "day" : "night", park == null ? "" : park ? "P" : "", x.tint >>> 24, x.camera ? "camera" : "", x.phone ? "phone" : "");
         if (!s.equals(logged)) {
             logged = s; lastLog = now;
             File f = new File(getFilesDir(), LOG);
