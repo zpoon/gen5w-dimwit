@@ -21,7 +21,7 @@ Steady screen brightness for Gen5W head units (Android 4.4). One app (`com.nemes
 
 ## Not known yet (light.csv from a car answers most)
 - How well the veil (`Keeper.turn`, `VEIL` 0.6) hides the jump on Nick's car: whether night is about where the darkened picture ends. A bump up or down as it switches means another number.
-- The instrument cluster on Nick's car switches day and night by itself while the center screen is held: nothing found yet that an app can hold it with.
+- The instrument cluster on Nick's car switches day and night by itself while the center screen is held: nothing found yet that an app can hold it with. Its light level can be set on some cars: an idea in `notes/brightness.md`, waiting for Nick's test.
 - What the sensor really reads, night to noon, and which of its two scales a car has (`Light`).
 - Whether manual mode also sets the instrument cluster, and whether it survives a restart.
 - The star keys here (Kilowatch's same calls work on a US Ioniq 5 260903), as the package and as the mod.

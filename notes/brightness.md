@@ -16,3 +16,9 @@ Read from US Ioniq 5 firmware 260903 (method names checked on the six US builds 
 - Cameras: `com.hkmc.pgs.PgsManager.registerPgsStatusListener` (rear view, surround view mode, rear view while driving), `requestReverseStatus()`, and the windows that come and go (`ExtendedWindowManager.registerWindowVisibilityListener`). On all nine US and Canadian builds here (260206, 260507, 260903).
 - Light or dark look: `VideoSetupManager.setDim(0 automatic | 1 day | 2 night | 3 automatic)`. CarPlay's night mode follows it (`DipoService`'s listener).
 - `VideoSetupManager.setDisplayAttribute(mode, attribute, value)`: attributes 1 contrast, 2 hue, 3 saturation, for the main screen and each camera apart. The camera ones stay the car's.
+
+## The instrument cluster (read 2026-12-29, 260903; nothing used, nothing tried)
+
+- Its day and night: no call found that holds it. The cluster goes by the car's own signal, whatever `setDim` says to the center screen.
+- Its light level (with the buttons' light, probably): `com.hkmc.micom.VehicleInfoManager` `getAvailableRheostatLevel()` (0: not on this car; the car's Vehicle settings take 1 as levels 1 to 20), `getRheostatLevel()`, `setRheostatLevel(int)` (a message to the MICOM), `getClusterBrightness()` (read only); changes come as `com.mobis.intent.action.RHEOSTAT_LEVEL_CHANGED`.
+- Idea, only with the owner's OK as it's a new thing to set: while day is held, keep this level at its highest, so the cluster's own jump to night is small; once it's really dark, step it down to the owner's level. Works only if the level still counts at night, and if the car has it.
