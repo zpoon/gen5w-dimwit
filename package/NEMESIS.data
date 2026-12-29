@@ -1,7 +1,7 @@
 [nemesis]
 version=1.1
-id=evenlight
-name=Evenlight
+id=dimwit
+name=Dimwit
 type=application
 package-version=0.0.0
 short-desc=Steady screen brightness and night warmth, by your own curves
@@ -15,6 +15,6 @@ preuninstall=scripts/preun.sh
 
 [app.0]
 kind=apk
-path=app/evenlight.apk
-package=com.nemesis.evenlight
-component=com.nemesis.evenlight/.MainActivity
+path=app/dimwit.apk
+package=com.nemesis.dimwit
+component=com.nemesis.dimwit/.MainActivity

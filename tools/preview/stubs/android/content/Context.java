@@ -3,7 +3,7 @@ import java.io.File;
 import java.util.*;
 public class Context {
     public static final int MODE_PRIVATE = 0;
-    public static File files = new File(System.getProperty("java.io.tmpdir"), "evenlight-test");
+    public static File files = new File(System.getProperty("java.io.tmpdir"), "dimwit-test");
     static final Map<String, SharedPreferences> all = new HashMap<String, SharedPreferences>();
     /** a test's: the receivers, and what was started */
     public static final List<BroadcastReceiver> receivers = new ArrayList<BroadcastReceiver>();

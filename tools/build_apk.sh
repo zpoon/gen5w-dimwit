@@ -1,12 +1,12 @@
 #!/bin/bash
-# Build + sign the Evenlight APK (com.nemesis.evenlight) for the Gen5W head unit (Android 4.4).
+# Build + sign the Dimwit APK (com.nemesis.dimwit) for the Gen5W head unit (Android 4.4).
 #
 #   ANDROID_SDK   Android SDK root (needs a platform android.jar and build-tools with
 #                 aapt, d8, zipalign, apksigner)
 #   BUILD_TOOLS   build-tools version (default 34.0.0)
 #   PLATFORM      platform for android.jar (default android-19)
 #   JDK17         a JDK 17 for javac and d8 (default /usr/lib/jvm/java-17-openjdk-amd64)
-#   EVL_KEYSTORE_B64  the release signing key (CI secret); without it a throwaway key
+#   DIMWIT_KEYSTORE_B64  the release signing key (CI secret); without it a throwaway key
 #                 is made, which works but makes each update a reinstall
 set -e
 export LC_ALL=C.UTF-8
@@ -24,7 +24,7 @@ APP="$ROOT/app"; OUT="$APP/build"; KS="$APP/release.jks"
 [ -f "$AJ" ] || { echo "no android.jar at $AJ"; exit 1; }
 rm -rf "$OUT"; mkdir -p "$OUT/classes" "$OUT/gen" "$OUT/dex"
 
-if [ -z "$EVL_TESTED" ]; then
+if [ -z "$DIMWIT_TESTED" ]; then
   echo "== tests (off-car) =="
   sh "$ROOT/tests/run.sh"
 fi
@@ -46,13 +46,13 @@ cp "$OUT/dex/classes.dex" "$OUT/classes.dex"
 ( cd "$OUT" && "$BT/aapt" add base.apk classes.dex >/dev/null )
 "$BT/zipalign" -f 4 "$OUT/base.apk" "$OUT/aligned.apk"
 echo "== sign (v1 for KitKat) =="
-if [ -n "$EVL_KEYSTORE_B64" ] && [ ! -f "$KS" ]; then echo "$EVL_KEYSTORE_B64" | base64 -d > "$KS"; fi
+if [ -n "$DIMWIT_KEYSTORE_B64" ] && [ ! -f "$KS" ]; then echo "$DIMWIT_KEYSTORE_B64" | base64 -d > "$KS"; fi
 if [ ! -f "$KS" ]; then
-  echo "warning: no signing key (EVL_KEYSTORE_B64), using a throwaway one"
-  keytool -genkeypair -keystore "$KS" -storepass android -keypass android -alias evl -keyalg RSA \
-    -keysize 2048 -validity 10000 -dname "CN=evenlight" >/dev/null 2>&1
+  echo "warning: no signing key (DIMWIT_KEYSTORE_B64), using a throwaway one"
+  keytool -genkeypair -keystore "$KS" -storepass android -keypass android -alias dimwit -keyalg RSA \
+    -keysize 2048 -validity 10000 -dname "CN=dimwit" >/dev/null 2>&1
 fi
 "$BT/apksigner" sign --ks "$KS" --ks-pass pass:android --key-pass pass:android \
-  --v1-signing-enabled true --v2-signing-enabled true --min-sdk-version 19 --out "$APP/evenlight.apk" "$OUT/aligned.apk"
-mkdir -p "$ROOT/package/app" && cp "$APP/evenlight.apk" "$ROOT/package/app/evenlight.apk"
-echo "== done: app/evenlight.apk (also copied to package/app/) =="
+  --v1-signing-enabled true --v2-signing-enabled true --min-sdk-version 19 --out "$APP/dimwit.apk" "$OUT/aligned.apk"
+mkdir -p "$ROOT/package/app" && cp "$APP/dimwit.apk" "$ROOT/package/app/dimwit.apk"
+echo "== done: app/dimwit.apk (also copied to package/app/) =="

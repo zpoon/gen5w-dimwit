@@ -28,7 +28,7 @@ jobs:
           java-version: '17'
 
       # Version (tools/version.sh):
-      # - pushes, pull requests, by hand: <VERSION>-beta.<run number + 1>.
+      # - pushes, pull requests, by hand: <VERSION>-beta.<run number + 3>.
       # - a pre-release tagged v<VERSION>-beta.<k> (or -alpha/-rc): that name, versionCode n.
       # - a release tagged v<VERSION>: plain VERSION, versionCode ...999 (above every beta).
       - name: Work out the version
@@ -38,7 +38,7 @@ jobs:
           PRE: ${{ github.event.release.prerelease }}
         run: |
           BASE=$(tr -d ' \n\r' < VERSION)
-          N=$((GITHUB_RUN_NUMBER + 1))   # above beta.1, made by hand
+          N=$((GITHUB_RUN_NUMBER + 3))   # above beta.3, made by hand
           SUFFIX="-beta.$N"
           if [ "$EVENT" = release ]; then
             case "$TAG" in
@@ -51,10 +51,10 @@ jobs:
               *) echo "::error::tag $TAG doesn't match VERSION $BASE (v$BASE, or v$BASE-beta.<n> for a pre-release)"; exit 1;;
             esac
           fi
-          echo "EVL_VERSION_SUFFIX=$SUFFIX" >> "$GITHUB_ENV"
-          echo "EVL_VERSION_CODE=$N" >> "$GITHUB_ENV"
+          echo "DIMWIT_VERSION_SUFFIX=$SUFFIX" >> "$GITHUB_ENV"
+          echo "DIMWIT_VERSION_CODE=$N" >> "$GITHUB_ENV"
           echo "JDK17=$JAVA_HOME" >> "$GITHUB_ENV"
-          echo "::notice title=Version::$BASE$SUFFIX (code $(EVL_VERSION_SUFFIX=$SUFFIX EVL_VERSION_CODE=$N sh tools/version.sh code))"
+          echo "::notice title=Version::$BASE$SUFFIX (code $(DIMWIT_VERSION_SUFFIX=$SUFFIX DIMWIT_VERSION_CODE=$N sh tools/version.sh code))"
 
       # HMG-API's catalogue pins the mod's zip by SHA-256, and a second build of a version isn't byte for byte the first:
       # a published version's files are never replaced. After an upload that broke off, delete that release's files by hand, then run it again.
@@ -64,7 +64,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.event.release.tag_name }}
         run: |
-          HAS=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases/${{ github.event.release.id }}/assets" -q '.[].name' | grep -iE '^(gen5w-Evenlight-USB\.zip|evenlight.*\.(zip|apk)|SHA256SUMS)$' || true)
+          HAS=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases/${{ github.event.release.id }}/assets" -q '.[].name' | grep -iE '^(gen5w-Dimwit-USB\.zip|dimwit.*\.(zip|apk)|SHA256SUMS)$' || true)
           [ -z "$HAS" ] || { echo "::error title=Already released::$TAG already has: $(echo $HAS). Publish a new version instead."; exit 1; }
 
       - name: Install Android build-tools 34 and platform 19
@@ -95,7 +95,7 @@ jobs:
 
       - name: Check the package scripts parse (sh and mksh)
         run: |
-          for f in package/scripts/*.sh evenlight/svc/*.sh; do sh -n "$f"; mksh -n "$f"; done
+          for f in package/scripts/*.sh dimwit/svc/*.sh; do sh -n "$f"; mksh -n "$f"; done
 
       - name: Test the core and the service against a pretend car
         run: sh tests/run.sh
@@ -103,17 +103,17 @@ jobs:
       - name: Test the package's and the mod's scripts
         run: |
           sh tests/test_scripts.sh
-          EVL_SH=mksh sh tests/test_scripts.sh
+          DIMWIT_SH=mksh sh tests/test_scripts.sh
 
       - name: Draw every screen (preview)
         run: tools/preview/run.sh build/preview || [ -n "$KW_NOFONT" ]
 
       - name: Build APK
         env:
-          EVL_KEYSTORE_B64: ${{ secrets.EVL_KEYSTORE_B64 }}
-          EVL_TESTED: 1   # by the steps above
+          DIMWIT_KEYSTORE_B64: ${{ secrets.DIMWIT_KEYSTORE_B64 }}
+          DIMWIT_TESTED: 1   # by the steps above
         run: |
-          [ -n "$EVL_KEYSTORE_B64" ] || echo "::warning title=Signing::no EVL_KEYSTORE_B64 secret: signed with a throwaway key, which won't install over a release build"
+          [ -n "$DIMWIT_KEYSTORE_B64" ] || echo "::warning title=Signing::no DIMWIT_KEYSTORE_B64 secret: signed with a throwaway key, which won't install over a release build"
           ANDROID_SDK="$ANDROID_SDK_ROOT" tools/build_apk.sh
 
       - name: Build NEMESIS package + USB bundle
@@ -139,26 +139,26 @@ jobs:
         shell: bash
         run: |
           V=$(sh tools/version.sh name)
-          cp app/evenlight.apk "dist/evenlight-$V.apk"
+          cp app/dimwit.apk "dist/dimwit-$V.apk"
           # the mod's zips are there only with the HMGAPI_MOD_KEY secret
-          ( cd dist && shopt -s nullglob && sha256sum gen5w-Evenlight-USB.zip evenlight.zip evenlight-*.zip evenlight-*.apk > SHA256SUMS )
+          ( cd dist && shopt -s nullglob && sha256sum gen5w-Dimwit-USB.zip dimwit.zip dimwit-*.zip dimwit-*.apk > SHA256SUMS )
           cat dist/SHA256SUMS
 
       - uses: actions/upload-artifact@v5
         with:
-          name: Evenlight-${{ github.sha }}
+          name: Dimwit-${{ github.sha }}
           path: |
-            dist/gen5w-Evenlight-USB.zip
-            dist/evenlight.zip
-            dist/evenlight-*.zip
-            dist/evenlight-*.apk
+            dist/gen5w-Dimwit-USB.zip
+            dist/dimwit.zip
+            dist/dimwit-*.zip
+            dist/dimwit-*.apk
             dist/SHA256SUMS
 
       # the screens
       - uses: actions/upload-artifact@v5
         if: success() || failure()
         with:
-          name: Evenlight-screens-${{ github.sha }}
+          name: Dimwit-screens-${{ github.sha }}
           path: build/preview/*.png
           if-no-files-found: ignore
           retention-days: 14
@@ -169,4 +169,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release upload "${{ github.event.release.tag_name }}" \
-            dist/gen5w-Evenlight-USB.zip dist/evenlight.zip dist/evenlight-*.zip dist/evenlight-*.apk dist/SHA256SUMS
+            dist/gen5w-Dimwit-USB.zip dist/dimwit.zip dist/dimwit-*.zip dist/dimwit-*.apk dist/SHA256SUMS

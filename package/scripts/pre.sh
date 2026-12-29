@@ -10,29 +10,29 @@
 # for the call: the firmware only takes non-OEM signatures then). NEMESIS's own
 # install then only updates it, which works. An update (app already there) is
 # left to NEMESIS. Never stops the install: if this fails, NEMESIS tries as usual.
-export PATH=${EVL_PATH:-/data/nemesis/bin:/sbin:/vendor/bin:/system/sbin:/system/bin:/system/xbin}:$PATH
+export PATH=${DIMWIT_PATH:-/data/nemesis/bin:/sbin:/vendor/bin:/system/sbin:/system/bin:/system/xbin}:$PATH
 umask 022
-PKG=com.nemesis.evenlight
-APK=app/evenlight.apk
-TMP=${EVL_TMP:-/data/local/tmp}
-STATE=${EVL_STATE:-/data/nemesis/state/evenlight}
+PKG=com.nemesis.dimwit
+APK=app/dimwit.apk
+TMP=${DIMWIT_TMP:-/data/local/tmp}
+STATE=${DIMWIT_STATE:-/data/nemesis/state/dimwit}
 LOG=$STATE/install.log
 mkdir -p "$STATE" 2>/dev/null
 log() { echo "$(date 2>/dev/null) preinstall: $*" >> "$LOG" 2>/dev/null; }
 
-# Refuse to install while Evenlight is installed as an HMG-API mod and
+# Refuse to install while Dimwit is installed as an HMG-API mod and
 # turned on: both use the same app, so two copies would fight over it, and
 # removing one would take the app away from the other. Remove the mod first,
 # or keep using it. (A mod that's turned off doesn't count: then this package
 # installs.)
-MODS=${EVL_HMGAPI_MODS:-/data/hmgapi/mods}
-if [ -f "$MODS/evenlight/mod.json" ] && [ ! -f "$MODS/evenlight/.disabled" ]; then
-    echo "Evenlight is already installed as an HMG-API mod on this head unit."
+MODS=${DIMWIT_HMGAPI_MODS:-/data/hmgapi/mods}
+if [ -f "$MODS/dimwit/mod.json" ] && [ ! -f "$MODS/dimwit/.disabled" ]; then
+    echo "Dimwit is already installed as an HMG-API mod on this head unit."
     echo "Keep using the mod (HMG-API updates it), or remove it in the HMG-API app before installing this package."
     log "refused: the HMG-API mod is installed and turned on"
     exit 1
 fi
-[ -x /system/bin/hmgapid ] && echo "HMG-API is installed: the Evenlight HMG-API mod is the recommended way to run it with HMG-API. Installing the NEMESIS package anyway."
+[ -x /system/bin/hmgapid ] && echo "HMG-API is installed: the Dimwit HMG-API mod is the recommended way to run it with HMG-API. Installing the NEMESIS package anyway."
 
 [ -f "$APK" ] || { log "no $APK in the package"; exit 0; }
 case "$(service check package 2>/dev/null)" in
@@ -43,7 +43,7 @@ case "$(pm path "$PKG" 2>/dev/null)" in
     *package:*) log "app already installed: NEMESIS updates it"; exit 0;;
 esac
 
-T=$TMP/Evenlight-install.apk
+T=$TMP/Dimwit-install.apk
 if ! cat "$APK" > "$T" 2>/dev/null; then log "couldn't copy the app to $TMP"; rm -f "$T"; exit 0; fi
 chmod 644 "$T"
 b=$(getprop sys.boot_completed)

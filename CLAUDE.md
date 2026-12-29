@@ -1,11 +1,11 @@
-# Evenlight: notes for Claude
+# Dimwit: notes for Claude
 
-Steady screen brightness for Gen5W head units (Android 4.4). One app (`com.nemesis.evenlight`) as a NEMESIS package
-(`package/`, id `evenlight`) and an HMG-API mod (`evenlight/`). Maintainer: zpoon (Nick). Not on a car yet (2026-12-28).
+Steady screen brightness for Gen5W head units (Android 4.4). One app (`com.nemesis.dimwit`) as a NEMESIS package
+(`package/`, id `dimwit`) and an HMG-API mod (`dimwit/`). Maintainer: zpoon (Nick). Not on a car yet (2026-12-28).
 
 ## Rules
 - The only things set: the screen's mode (automatic / by hand), its level, and the light or dark look (`setDim`) (`Screen`; review in `notes/brightness.md`). Nothing else in the car, and never the car's own `Settings.System` keys (read only).
-- What the car had is on storage (`files/taken`) before the first change, and goes back on every way out: the switch, NEMESIS removal (`preun.sh`), HMG-API off or removal (`evenlight/svc/guard.sh`). A new way out needs a test in `tests/test_scripts.sh`.
+- What the car had is on storage (`files/taken`) before the first change, and goes back on every way out: the switch, NEMESIS removal (`preun.sh`), HMG-API off or removal (`dimwit/svc/guard.sh`). A new way out needs a test in `tests/test_scripts.sh`.
 - The tint (`Tint`, `core/Shade`) never covers a camera: off at any sign of one (`Cameras`), and never shown if the car's camera service can't be reached. A new camera sign only ever adds to that. No sleep or health claims for warmth.
 - The owner's own change of brightness wins. No reading from the sensor: touch nothing.
 - `light.csv` holds light, level, day/night and Park only: no position, no speed.

@@ -1,4 +1,4 @@
-package com.nemesis.evenlight;
+package com.nemesis.dimwit;
 
 import android.content.Context;
 
@@ -13,7 +13,7 @@ final class Usb {
 
     static String save(Context c) {
         for (String r : ROOTS) {
-            File root = new File(r), dir = new File(root, "Evenlight");
+            File root = new File(r), dir = new File(root, "Dimwit");
             if (!root.isDirectory() || !dir.mkdirs() && !dir.isDirectory()) continue;
             int n = 0;
             for (String f : new String[] { Keeper.LOG_OLD, Keeper.LOG }) {

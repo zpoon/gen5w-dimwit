@@ -1,4 +1,4 @@
-package com.nemesis.evenlight;
+package com.nemesis.dimwit;
 
 import android.content.Context;
 import android.graphics.PixelFormat;
@@ -57,7 +57,7 @@ class Tint {
     private boolean add(View v, int type) {
         WindowManager.LayoutParams p = new WindowManager.LayoutParams(1920, WindowManager.LayoutParams.MATCH_PARENT, type, FLAGS | ACCELERATED, PixelFormat.TRANSLUCENT);
         p.gravity = Gravity.LEFT;
-        p.setTitle("Evenlight");
+        p.setTitle("Dimwit");
         try { ((WindowManager) context.getSystemService(Context.WINDOW_SERVICE)).addView(v, p); error = null; return true; }
         catch (RuntimeException e) { error = "tint: " + Screen.root(e); return false; }
     }

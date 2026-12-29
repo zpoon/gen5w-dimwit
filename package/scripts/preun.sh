@@ -2,11 +2,11 @@
 # NEMESIS preuninstall: runs as root before NEMESIS removes the app, also on every update (an update is a removal and
 # an install). Gives the screen back to the car first, with the app stopped so it can't take it again, then keeps the
 # curves and settings for the next install (post.sh).
-export PATH=${EVL_PATH:-/data/nemesis/bin:/sbin:/vendor/bin:/system/sbin:/system/bin:/system/xbin}:$PATH
+export PATH=${DIMWIT_PATH:-/data/nemesis/bin:/sbin:/vendor/bin:/system/sbin:/system/bin:/system/xbin}:$PATH
 umask 077
-PKG=com.nemesis.evenlight
-DATA=${EVL_DATA:-/data/data/$PKG}
-STATE=${EVL_STATE:-/data/nemesis/state/evenlight}
+PKG=com.nemesis.dimwit
+DATA=${DIMWIT_DATA:-/data/data/$PKG}
+STATE=${DIMWIT_STATE:-/data/nemesis/state/dimwit}
 KEEP=$STATE/keep
 mkdir -p "$STATE" 2>/dev/null
 log() { echo "$(date 2>/dev/null) preuninstall: $*" >> "$STATE/install.log" 2>/dev/null; }

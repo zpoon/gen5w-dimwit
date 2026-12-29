@@ -1,4 +1,4 @@
-package com.nemesis.evenlight.core;
+package com.nemesis.dimwit.core;
 
 /**
  * The car's light sensor (Lamp_AutoLtSnsrHorVal) as an amount of light, L: 0 is dark, more is brighter.

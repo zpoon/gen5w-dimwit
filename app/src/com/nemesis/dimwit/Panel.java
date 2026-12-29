@@ -1,4 +1,4 @@
-package com.nemesis.evenlight;
+package com.nemesis.dimwit;
 
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -14,10 +14,10 @@ import android.view.MotionEvent;
 import android.view.SoundEffectConstants;
 import android.view.View;
 
-import com.nemesis.evenlight.core.Curve;
-import com.nemesis.evenlight.core.Light;
-import com.nemesis.evenlight.core.Shade;
-import com.nemesis.evenlight.core.Steady;
+import com.nemesis.dimwit.core.Curve;
+import com.nemesis.dimwit.core.Light;
+import com.nemesis.dimwit.core.Shade;
+import com.nemesis.dimwit.core.Steady;
 
 import java.util.ArrayList;
 import java.util.List;

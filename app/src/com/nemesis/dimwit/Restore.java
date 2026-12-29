@@ -1,4 +1,4 @@
-package com.nemesis.evenlight;
+package com.nemesis.dimwit;
 
 import android.os.IBinder;
 
@@ -9,8 +9,8 @@ import java.io.FileReader;
 
 /**
  * Gives the screen back to the car without the app: run by app_process from the packages' scripts as the app is
- * removed or turned off (package/scripts/preun.sh, evenlight/svc/guard.sh).
- *   CLASSPATH=<apk> app_process /system/bin com.nemesis.evenlight.Restore <the app's files folder>
+ * removed or turned off (package/scripts/preun.sh, dimwit/svc/guard.sh).
+ *   CLASSPATH=<apk> app_process /system/bin com.nemesis.dimwit.Restore <the app's files folder>
  * Reads "taken" (what the car had: mode, level, light or dark look), sets it back, and writes "released" so a last tick of the app doesn't
  * take the screen again. No "taken": nothing was changed, nothing is done.
  */

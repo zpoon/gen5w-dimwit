@@ -1,4 +1,4 @@
-package com.nemesis.evenlight;
+package com.nemesis.dimwit;
 
 import android.content.Context;
 import android.os.IBinder;

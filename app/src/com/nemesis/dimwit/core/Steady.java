@@ -1,4 +1,4 @@
-package com.nemesis.evenlight.core;
+package com.nemesis.dimwit.core;
 
 import java.util.ArrayDeque;
 import java.util.Arrays;

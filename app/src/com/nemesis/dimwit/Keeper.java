@@ -1,4 +1,4 @@
-package com.nemesis.evenlight;
+package com.nemesis.dimwit;
 
 import android.app.Service;
 import android.content.BroadcastReceiver;
@@ -14,10 +14,10 @@ import android.os.SystemClock;
 import android.provider.Settings;
 import android.util.Log;
 
-import com.nemesis.evenlight.core.Curve;
-import com.nemesis.evenlight.core.Light;
-import com.nemesis.evenlight.core.Shade;
-import com.nemesis.evenlight.core.Steady;
+import com.nemesis.dimwit.core.Curve;
+import com.nemesis.dimwit.core.Light;
+import com.nemesis.dimwit.core.Shade;
+import com.nemesis.dimwit.core.Steady;
 
 import java.io.BufferedReader;
 import java.io.File;
@@ -31,7 +31,7 @@ import java.util.Locale;
  * ("taken"), so it can always be put back (release, Restore).
  */
 public final class Keeper extends Service {
-    static final String TAG = "Evenlight", TAKEN = "taken", RELEASED = "released", LOG = "light.csv", LOG_OLD = "light.1.csv";
+    static final String TAG = "Dimwit", TAKEN = "taken", RELEASED = "released", LOG = "light.csv", LOG_OLD = "light.1.csv";
     static final String SENSOR = "com.hkmc.intent.action.CLUSTER_BRIGHTNESS_SENSOR_INTENT";
     /** the car's display settings (and ccNC) keep the owner's choices in these, one of each per driver profile */
     static final String[] AUTO_KEYS = { "setting_option_information", "setting_option_information_dr1", "setting_option_information_dr2" };
@@ -110,7 +110,7 @@ public final class Keeper extends Service {
         light = new Light(prefs(this).getString("scale", null));
         String[] b = prefs(this).getString("been", "").split(",");
         if (b.length == BINS) for (int i = 0; i < BINS; i++) try { been[i] = Float.parseFloat(b[i]); } catch (NumberFormatException e) { }
-        thread = new HandlerThread("evenlight");
+        thread = new HandlerThread("dimwit");
         thread.start();
         h = new Handler(thread.getLooper());
         IntentFilter f = new IntentFilter(SENSOR);

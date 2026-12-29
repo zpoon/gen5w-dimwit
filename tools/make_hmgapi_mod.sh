@@ -1,11 +1,11 @@
 #!/bin/sh
-# Build Evenlight as a signed HMG-API mod, and the NEMESIS package that
+# Build Dimwit as a signed HMG-API mod, and the NEMESIS package that
 # installs it through HMG-API (for NEMESIS Manager, the Package Store or a USB stick).
 #
 #   tools/make_hmgapi_mod.sh <HMG-API mod SDK> <mod signing key>
 #
 # The SDK is the one hmgapi-sdk.json pins: tools/get_hmgapi_sdk.sh fetches and checks it.
-# Needs the built APK (app/evenlight.apk, tools/build_apk.sh), a JDK, zip, unzip,
+# Needs the built APK (app/dimwit.apk, tools/build_apk.sh), a JDK, zip, unzip,
 # curl and python3. The SDK's tools check the scripts (bin/check-scripts.sh) and the
 # "hmgapi" floor (bin/check-points.py), sign (bin/mkmodpkg.sh) and wrap
 # (bin/mknemesismod.sh). Nothing from HMG-API is copied into the mod.
@@ -15,14 +15,14 @@
 # HMGAPI_MOD_KEY secret. Keep a backup: a new key means owners must remove the
 # mod before installing the next version.
 #
-# The mod's files in this repo are in evenlight/ (its id); they're staged with the
+# The mod's files in this repo are in dimwit/ (its id); they're staged with the
 # APK, the service script and LICENSE into a clean folder, so nothing else ships.
 #
 # Writes to dist/:
-#   evenlight-<v>.zip                  the signed mod (HMG-API app, adb, HMGAPI/updates/ on a stick)
-#   evenlight-<v>-nemesis.zip          for a USB stick, NEMESIS's layout
-#   evenlight-<v>-nemesis-package.zip  the NEMESIS package itself (id hmgapi.evenlight)
-# Version: the app's (VERSION, plus EVL_VERSION_SUFFIX for test builds: -beta.<run> in CI);
+#   dimwit-<v>.zip                  the signed mod (HMG-API app, adb, HMGAPI/updates/ on a stick)
+#   dimwit-<v>-nemesis.zip          for a USB stick, NEMESIS's layout
+#   dimwit-<v>-nemesis-package.zip  the NEMESIS package itself (id hmgapi.dimwit)
+# Version: the app's (VERSION, plus DIMWIT_VERSION_SUFFIX for test builds: -beta.<run> in CI);
 # NEMESIS sorts a beta below its release.
 set -e
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -34,34 +34,34 @@ case $KEY in /*) ;; *) KEY=$PWD/$KEY ;; esac
 PIN=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' "$ROOT/hmgapi-sdk.json")
 [ "$(cat "$S/VERSION")" = "$PIN" ] || { echo "SDK $S is $(cat "$S/VERSION"), hmgapi-sdk.json pins $PIN"; exit 1; }
 [ -f "$KEY" ] || { echo "no key at $KEY"; exit 1; }
-# the public half lives in the repo (evenlight/mod-key.pub): HMG-API's signer
+# the public half lives in the repo (dimwit/mod-key.pub): HMG-API's signer
 # reads <key>.pub, and every package must come out with the mod's one UUID
-[ -f "$KEY.pub" ] || cp "$ROOT/evenlight/mod-key.pub" "$KEY.pub"
-cmp -s "$KEY.pub" "$ROOT/evenlight/mod-key.pub" || { echo "$KEY.pub isn't evenlight/mod-key.pub: wrong key?"; exit 1; }
-APK=$ROOT/app/evenlight.apk
+[ -f "$KEY.pub" ] || cp "$ROOT/dimwit/mod-key.pub" "$KEY.pub"
+cmp -s "$KEY.pub" "$ROOT/dimwit/mod-key.pub" || { echo "$KEY.pub isn't dimwit/mod-key.pub: wrong key?"; exit 1; }
+APK=$ROOT/app/dimwit.apk
 [ -f "$APK" ] || { echo "no $APK: run tools/build_apk.sh first"; exit 1; }
 
 BASE=$(tr -d ' \n\r' < "$ROOT/VERSION")
-# the same name as the app's (tools/version.sh name: VERSION + EVL_VERSION_SUFFIX, which CI
+# the same name as the app's (tools/version.sh name: VERSION + DIMWIT_VERSION_SUFFIX, which CI
 # sets to -beta.<run> for test builds); HMG-API takes only -alpha.N, -beta.N or -rc.N
-V=$(EVL_VERSION_SUFFIX=$EVL_VERSION_SUFFIX sh "$ROOT/tools/version.sh" name)
-case "$V" in "$BASE"|"$BASE"-alpha.*|"$BASE"-beta.*|"$BASE"-rc.*) ;; *) echo "version $V: HMG-API takes x.y.z or x.y.z-alpha.N, -beta.N, -rc.N (set EVL_VERSION_SUFFIX to -beta.<n>)"; exit 1 ;; esac
+V=$(DIMWIT_VERSION_SUFFIX=$DIMWIT_VERSION_SUFFIX sh "$ROOT/tools/version.sh" name)
+case "$V" in "$BASE"|"$BASE"-alpha.*|"$BASE"-beta.*|"$BASE"-rc.*) ;; *) echo "version $V: HMG-API takes x.y.z or x.y.z-alpha.N, -beta.N, -rc.N (set DIMWIT_VERSION_SUFFIX to -beta.<n>)"; exit 1 ;; esac
 
 W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
-M=$W/evenlight
+M=$W/dimwit
 mkdir -p "$M/app" "$M/icons" "$M/svc"
-cp "$ROOT/evenlight/svc/"*.sh "$M/svc/"
-cp "$ROOT/evenlight/icons/"*.png "$M/icons/"
-cp "$APK" "$M/app/evenlight.apk"
+cp "$ROOT/dimwit/svc/"*.sh "$M/svc/"
+cp "$ROOT/dimwit/icons/"*.png "$M/icons/"
+cp "$APK" "$M/app/dimwit.apk"
 cp "$ROOT/LICENSE" "$M/LICENSE"
-python3 - "$ROOT/evenlight/mod.json" "$M/mod.json" "$V" <<'PY'
+python3 - "$ROOT/dimwit/mod.json" "$M/mod.json" "$V" <<'PY'
 import json, sys
 src, dst, v = sys.argv[1:]
 m = json.load(open(src))
 m["version"] = v
 for k in ("apps",):
     for a in m.get(k, []):
-        assert a["apk"] == "app/evenlight.apk", a
+        assert a["apk"] == "app/dimwit.apk", a
 json.dump(m, open(dst, "w"), indent=2, ensure_ascii=False)
 open(dst, "a").write("\n")
 PY
@@ -73,14 +73,14 @@ python3 "$S/bin/check-points.py" "$M" --repo "${HMGAPI_REPO:-Open-HMG/HMG-API}" 
 
 Z=$( cd "$W" && OUT="$W/out" sh "$S/bin/mkmodpkg.sh" "$M" "$KEY" | tail -n 1 )
 [ -f "$Z" ] || { echo "mkmodpkg.sh made no package"; exit 1; }
-[ "$(basename "$Z")" = "evenlight-$V.zip" ] || { echo "wanted evenlight-$V.zip, got $Z"; exit 1; }
+[ "$(basename "$Z")" = "dimwit-$V.zip" ] || { echo "wanted dimwit-$V.zip, got $Z"; exit 1; }
 mkdir -p "$ROOT/dist"
 cp "$Z" "$ROOT/dist/"
 sh "$S/bin/mknemesismod.sh" "$Z" "$ROOT/dist" >/dev/null
 # the signed package must verify as this mod's UUID (a wrong private key fails here)
-UUID=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["uuid"])' "$ROOT/evenlight/uuid.json")
+UUID=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["uuid"])' "$ROOT/dimwit/uuid.json")
 V1=$(mktemp -d); unzip -q "$Z" -d "$V1"
 java -cp "$S/lib/hmgapi-engine.jar" hmgapi.engine.Signing verify "$V1" "$UUID" || { rm -rf "$V1"; echo "package doesn't verify as $UUID"; exit 1; }
 rm -rf "$V1"
 echo "mod uuid: $UUID, built with the HMG-API mod SDK $(cat "$S/VERSION")"
-ls -l "$ROOT/dist/"*evenlight-"$V"*
+ls -l "$ROOT/dist/"*dimwit-"$V"*

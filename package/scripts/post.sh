@@ -1,9 +1,9 @@
 #!/system/bin/sh
 # NEMESIS postinstall: puts the curves and settings kept by preun.sh back, then starts the app's service.
-export PATH=${EVL_PATH:-/data/nemesis/bin:/sbin:/vendor/bin:/system/sbin:/system/bin:/system/xbin}:$PATH
-PKG=com.nemesis.evenlight
-DATA=${EVL_DATA:-/data/data/$PKG}
-STATE=${EVL_STATE:-/data/nemesis/state/evenlight}
+export PATH=${DIMWIT_PATH:-/data/nemesis/bin:/sbin:/vendor/bin:/system/sbin:/system/bin:/system/xbin}:$PATH
+PKG=com.nemesis.dimwit
+DATA=${DIMWIT_DATA:-/data/data/$PKG}
+STATE=${DIMWIT_STATE:-/data/nemesis/state/dimwit}
 KEEP=$STATE/keep
 mkdir -p "$STATE" 2>/dev/null
 log() { echo "$(date 2>/dev/null) postinstall: $*" >> "$STATE/install.log" 2>/dev/null; }
@@ -24,6 +24,6 @@ restore() {
     rm -rf "$KEEP"; log "put the settings back"
 }
 restore
-[ -n "$EVL_TEST" ] || ( sleep 5; am startservice -n $PKG/.Keeper >/dev/null 2>&1 ) &
-echo "Evenlight is installed: open it from NEMESIS Manager and switch it on"
+[ -n "$DIMWIT_TEST" ] || ( sleep 5; am startservice -n $PKG/.Keeper >/dev/null 2>&1 ) &
+echo "Dimwit is installed: open it from NEMESIS Manager and switch it on"
 exit 0

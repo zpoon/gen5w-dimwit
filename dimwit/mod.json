@@ -1,6 +1,6 @@
 {
-  "id": "evenlight",
-  "name": "Evenlight",
+  "id": "dimwit",
+  "name": "Dimwit",
   "version": "0.1.0",
   "hmgapi": ">=1.1.0",
   "system": {
@@ -20,8 +20,8 @@
   "live": true,
   "apps": [
     {
-      "apk": "app/evenlight.apk",
-      "package": "com.nemesis.evenlight"
+      "apk": "app/dimwit.apk",
+      "package": "com.nemesis.dimwit"
     }
   ],
   "services": [
@@ -34,14 +34,14 @@
     }
   ],
   "usb": [
-    "Evenlight"
+    "Dimwit"
   ],
   "provides": {
     "launcher": [
       {
-        "package": "com.nemesis.evenlight",
-        "class": "com.nemesis.evenlight.MainActivity",
-        "title": "Evenlight",
+        "package": "com.nemesis.dimwit",
+        "class": "com.nemesis.dimwit.MainActivity",
+        "title": "Dimwit",
         "icon": "icons/icon.png",
         "icon_night": "icons/icon_night.png",
         "icon_disabled": "icons/icon_disabled.png",

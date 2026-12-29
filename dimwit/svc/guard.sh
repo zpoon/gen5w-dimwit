@@ -2,9 +2,9 @@
 # Gives the screen back to the car when the mod is turned off, removed or updated. HMG-API then stops this script with
 # SIGTERM (for good 5 s later) and in the same second starts removing the app, its data and the mod's folder: so what
 # the car had is read at once, and put back with a copy of the app kept aside from the start. Does nothing else.
-PKG=com.nemesis.evenlight
-DATA=${EVL_DATA:-/data/data/$PKG}/files
-OWN=${EVL_TMP:-/data/local/tmp}/evenlight-guard
+PKG=com.nemesis.dimwit
+DATA=${DIMWIT_DATA:-/data/data/$PKG}/files
+OWN=${DIMWIT_TMP:-/data/local/tmp}/dimwit-guard
 umask 077
 
 back() {
@@ -23,7 +23,7 @@ back() {
 trap back TERM INT HUP
 
 rm -rf "$OWN"; mkdir -p "$OWN"
-cat "$HMGAPI_MOD_DIR/app/evenlight.apk" > "$OWN/restore.apk"
+cat "$HMGAPI_MOD_DIR/app/dimwit.apk" > "$OWN/restore.apk"
 # a new start: the app may set the screen again
 if [ -f "$DATA/released" ]; then rm -f "$DATA/released"; am startservice -n $PKG/.Keeper >/dev/null 2>&1; fi
 while :; do sleep 3600 & nap=$!; wait $nap; done

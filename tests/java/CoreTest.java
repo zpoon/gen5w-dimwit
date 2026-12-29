@@ -1,4 +1,4 @@
-import com.nemesis.evenlight.core.*;
+import com.nemesis.dimwit.core.*;
 import java.util.Random;
 
 /** Off-car tests: the sensor's scale, the curve, and drives through bridges, tunnels, trees and dusk. */

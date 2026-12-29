@@ -1,4 +1,4 @@
-package com.nemesis.evenlight.core;
+package com.nemesis.dimwit.core;
 
 /**
  * The tint's colour. A window over the screen can only be blended in (out = picture x (1 - a) + colour x a), so blue is

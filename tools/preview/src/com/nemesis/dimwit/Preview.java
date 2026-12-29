@@ -1,11 +1,11 @@
-package com.nemesis.evenlight;
+package com.nemesis.dimwit;
 
 import android.graphics.Audit;
 import android.graphics.Canvas;
 import android.os.SystemClock;
 import android.view.MotionEvent;
-import com.nemesis.evenlight.core.Curve;
-import com.nemesis.evenlight.core.Light;
+import com.nemesis.dimwit.core.Curve;
+import com.nemesis.dimwit.core.Light;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.util.List;
