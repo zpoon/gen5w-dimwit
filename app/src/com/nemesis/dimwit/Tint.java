@@ -5,6 +5,7 @@ import android.graphics.PixelFormat;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.view.Choreographer;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
@@ -54,11 +55,23 @@ class Tint {
     private volatile boolean ready;
     void ready(boolean r) { if (r != ready) { ready = r; main.post(draw); } }
 
-    /** at once, and then, when it's on the screen */
-    void veil(double goal, final Runnable then) {
+    /**
+     * At once, with the screen's own next frame; returns when that frame is being drawn, so that what the caller does next is
+     * always as long before it is seen. False: the window wasn't up yet, and will take a good while longer. Not on the main thread
+     */
+    boolean veilWithFrame(final double goal) {
         final boolean up = ready;
-        veil(goal, 0);
-        main.post(new Runnable() { @Override public void run() { main.postDelayed(then, up ? 40 : 250); } });
+        final java.util.concurrent.CountDownLatch drawn = new java.util.concurrent.CountDownLatch(1);
+        main.postAtFrontOfQueue(new Runnable() { @Override public void run() {
+            Choreographer.getInstance().postFrameCallback(new Choreographer.FrameCallback() { @Override public void doFrame(long t) {
+                synchronized (Tint.this) { from = to = goal; ms = 0; at = SystemClock.elapsedRealtime(); }
+                main.removeCallbacks(move);
+                draw.run();
+                drawn.countDown();
+            } });
+        } });
+        try { drawn.await(120, java.util.concurrent.TimeUnit.MILLISECONDS); } catch (InterruptedException e) { }
+        return up;
     }
 
     void veil(double goal, long time) {

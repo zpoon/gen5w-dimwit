@@ -439,7 +439,7 @@ public final class Keeper extends Service {
         if (!themeOn || gone) {
             if (had[2] >= 0 && !gone && screen.look(had[2])) note(had[0], had[1], -1);
             look = pace(p, new Steady()); lookSet = -1;
-            if (turnAt >= 0 || dayAt >= 0) { turnAt = dayAt = -1; tint.veil(0, 0); }
+            if (turnAt >= 0) { turnAt = -1; tint.veil(0, 0); }
             tint.ready(false);
         } else if (!Double.isNaN(l)) {
             if (l <= Light.NIGHT) night = true; else if (l >= Light.DAY || Double.isNaN(look.target())) night = l < Light.DAY && l <= (Light.NIGHT + Light.DAY) / 2.0;
@@ -500,7 +500,7 @@ public final class Keeper extends Service {
         boolean dark = lookSet == 2 || turnAt >= 0;
         int goal = dark ? mine : bright, from = clusterSent > 0 ? clusterSent : is;
         if (goal == from) { clusterSent = from; return false; }
-        if (goal < from) {
+        if (goal < from && !off(p)) {
             long each = DOWN[Math.max(0, Math.min(2, p.getInt("fade", 1)))] / Math.max(1, Math.abs(bright - mine));
             if (now - clusterAt < each) return true;
             goal = from - 1;
@@ -522,8 +522,9 @@ public final class Keeper extends Service {
 
     private static final long[] DOWN = { 12000, 6000, 3000 };
     private static final long LIFT = 1800;
-    private long dayAt = -1;             // the veil put on for the day; the car switches once it is on the screen
-    private volatile boolean veiled;
+    // From the frame the veil comes or goes with, until it is seen, the car has some 16 ms more than it needs to change its light
+    // (four videos of Nick's car, 2026-12-29). So 8 ms to go wrong, to the dark side: day without the veil is a flash
+    private static final int BEFORE_NIGHT = 8, BEFORE_DAY = 24, WINDOW = 250;
     private long turnAt = -1;            // when the car is to switch to night, under the veil
 
     /**
@@ -534,20 +535,12 @@ public final class Keeper extends Service {
     private boolean turn(SharedPreferences p, long now, int v) {
         if (v == 1) {
             if (turnAt >= 0) { turnAt = -1; tint.veil(0, LIFT / 2); }      // light again before it was night
-            if (screen.look() == 1) { if (dayAt >= 0) { dayAt = -1; tint.veil(0, LIFT); } return false; }
-            if (dayAt < 0) {
-                dayAt = now; veiled = false;
-                tint.veil(veil(p), new Runnable() { @Override public void run() {
-                    h.post(new Runnable() { @Override public void run() { veiled = true; h.removeCallbacks(tick); tick.run(); } });   // there, so there is never a second round of ticks
-                } });
-                return false;
-            }
-            if (!veiled && now - dayAt < 900) return false;
-            dayAt = -1;
+            if (screen.look() == 1) return false;
+            if (!off(p)) pause(tint.veilWithFrame(veil(p)) ? BEFORE_DAY : WINDOW);
             return true;
         }
-        if (dayAt >= 0) { dayAt = -1; tint.veil(0, LIFT / 2); }      // dark again in that moment
         if (screen.look() == 2) return false;
+        if (off(p)) return true;
         if (turnAt < 0) {
             long down = DOWN[Math.max(0, Math.min(2, p.getInt("fade", 1)))];
             tint.veil(veil(p), down); turnAt = now + down;
@@ -556,6 +549,11 @@ public final class Keeper extends Service {
         turnAt = -1;
         return true;
     }
+
+    /** no fade: one clean change, after the wait */
+    private static boolean off(SharedPreferences p) { return p.getInt("fade", 1) == 3; }
+
+    private static void pause(int ms) { try { Thread.sleep(ms); } catch (InterruptedException e) { } }
 
     private void look(SharedPreferences p, long now, int v) {
         int is = screen.look();
@@ -574,18 +572,15 @@ public final class Keeper extends Service {
         }
         // softly only from one we set to the other, and where the tint can make way for a camera
         boolean soft = pair && !road && lookSet > 0 && cameraKnown && (is == 1 || is == 2);
-        if (!soft && (turnAt >= 0 || dayAt >= 0)) { turnAt = dayAt = -1; tint.veil(0, 0); }
+        if (!soft && turnAt >= 0) { turnAt = -1; tint.veil(0, 0); }
         tint.ready(soft && v == 2 && (is == 1 || Boolean.TRUE.equals(day)) || soft && v == 1 && is == 2);
-        if (soft && (is != v || turnAt >= 0 || dayAt >= 0)) {
+        if (soft && (is != v || turnAt >= 0)) {
             if (!turn(p, now, v)) return;
             // into the night the veil goes in the same moment: day under it was as dark as night is, and both together are black
-            // (a video, 2026-12-29: the car changes its light within a few hundredths of a second)
-            // and some 40 ms sooner than the veil is seen to go, so it gets a head start: a little less than that, as day without the veil,
-            // even for a moment, would be a flash in the dark, and both together only a blink
-            if (v == 2) { tint.veil(0, 0); try { Thread.sleep(35); } catch (InterruptedException e) { } }
+            if (v == 2 && !off(p)) { tint.veilWithFrame(0); pause(BEFORE_NIGHT); }
             if (screen.look(v)) lookAt = now;
             lookSet = v;
-            if (v == 1) tint.veil(0, LIFT);
+            if (v == 1 && !off(p)) tint.veil(0, LIFT);
             return;
         }
         if (is != v && screen.look(v)) lookAt = now;

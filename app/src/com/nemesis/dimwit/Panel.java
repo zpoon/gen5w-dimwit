@@ -34,7 +34,7 @@ final class Panel extends View {
     private static final int[] DIMS = { 10, 20, 30, 45, 60, 90, 120, 180, 300 }, BRIGHTS = { 1, 2, 3, 5, 8, 12, 15 };
     private static final String[] PAGES = { "Brightness", "Warmth", "Dark road", "Settings" };
     private static final int[] LEVELS = { 5, 8, 10, 12, 16, 20, 30, 40 }, WARMS = { 0, 20, 40, 60, 80, 100 };
-    private static final String[] FADES = { "Slow", "Normal", "Fast" };
+    private static final String[] FADES = { "Slow", "Normal", "Fast", "Off" };
 
     private interface Tap { void go(); }
     private static final class Hit { float l, t, r, b; Tap tap; }
@@ -393,21 +393,22 @@ final class Panel extends View {
     /** the waits, the light or dark look, learning and the log */
     private void settings(Canvas c) {
         final float r = wide - 60, x = r - 480;
-        final int dim = prefs.getInt("dim", 60), bright = prefs.getInt("bright", 3), fade = Math.max(0, Math.min(2, prefs.getInt("fade", 1)));
+        final int dim = prefs.getInt("dim", 60), bright = prefs.getInt("bright", 3), fade = Math.max(0, Math.min(s.pair ? 3 : 2, prefs.getInt("fade", 1)));
         rows(c, 98, new String[][] {
             { s.pair ? "Steady day and night look" : null, s.pair ? "Comes with Steady brightness on your car." : s.themeOff ? "Off: you picked a look in the car's settings." : "The light or dark look, on CarPlay and Android Auto too, doesn't flip under a bridge." },
             { s.pair ? "Learn by itself" : null, s.pair ? "Not on your car: it has no curve to learn." : "Set the brightness in the car's settings and the curve moves to match, without asking first." },
             { "Wait to dim", "How long it has to stay dark first." },
             { "Wait to brighten", "Short, so the screen can be read again soon." },
-            { "Fade", "How fast it gets darker or warmer." },
+            { "Fade", s.pair ? "How fast it goes to night. Off: one clean change." : "How fast it gets darker or warmer." },
             { "Sensor log", noted() ? note + "." : "Light and brightness over time. Nothing about where you've been." },
         });
         if (!s.pair) toggle(c, "Steady day and night look", L, r, 109, "theme", s.themeOn);
         if (!s.pair) toggle(c, "Learn by itself", L, r, 207, "learn", prefs.getBoolean("learn", false));
         step(c, null, dim < 120 ? dim + " s" : dim / 60 + " min", L, r, 319, "dim", DIMS, dim);
         step(c, null, bright + " s", L, r, 417, "bright", BRIGHTS, bright);
-        float bw = (r - x - 16) / 3;
-        for (int i = 0; i < 3; i++) {
+        final int fades = s.pair ? 4 : 3;
+        float bw = (r - x - 8 * (fades - 1)) / fades;
+        for (int i = 0; i < fades; i++) {
             final int n = i;
             button(c, FADES[i], x + i * (bw + 8), 515, x + i * (bw + 8) + bw, 587, i == fade, i == fade || !parked() ? null : new Tap() { public void go() { set("fade", n); } });
         }
