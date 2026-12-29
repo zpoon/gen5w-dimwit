@@ -511,9 +511,9 @@ public final class Keeper extends Service {
 
     /**
      * How dark the veil has to be for day under it to look as bright as night, by where the car's slider is at night. Measured on
-     * Nick's car (videos, 2026-12-29): 0.71 at 14, 0.45 at 20. In between and below a straight line, which is a guess
+     * Nick's car (videos, 2026-12-29): 0.76 at 14, 0.45 at 20. In between and below a straight line, which is a guess
      */
-    static double veil(int slider) { return slider < 1 ? 0.71 : Math.max(0.35, Math.min(0.8, 0.71 - (slider - 14) * 0.26 / 6)); }
+    static double veil(int slider) { return slider < 1 ? 0.71 : Math.max(0.35, Math.min(0.9, 0.76 - (slider - 14) * 0.31 / 6)); }
 
     private double veil(SharedPreferences p) {
         if (most < 1) return veil(-1);      // no slider on this car, or not for apps
@@ -580,7 +580,9 @@ public final class Keeper extends Service {
             if (!turn(p, now, v)) return;
             // into the night the veil goes in the same moment: day under it was as dark as night is, and both together are black
             // (a video, 2026-12-29: the car changes its light within a few hundredths of a second)
-            if (v == 2) tint.veil(0, 0);
+            // and some 40 ms sooner than the veil is seen to go, so it gets a head start: half of that, as day without the veil,
+            // even for a moment, would be a flash in the dark, and both together only a blink
+            if (v == 2) { tint.veil(0, 0); try { Thread.sleep(20); } catch (InterruptedException e) { } }
             if (screen.look(v)) lookAt = now;
             lookSet = v;
             if (v == 1) tint.veil(0, LIFT);

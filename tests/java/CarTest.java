@@ -92,7 +92,7 @@ public class CarTest {
         Handler.run(1000); check(VideoSetupManager.dim == 2 && Keeper.state.night && VideoSetupManager.dims == m + 1, "really dark: night, once");
         VideoSetupManager.bright = true; Handler.run(1000); VideoSetupManager.bright = false; Handler.run(5000); check(VideoSetupManager.dim == 2, "a lamp: still night");
         check(press().equals("Dark road on") && VideoSetupManager.dim == 2 && over() != 0, "dark road: night and the tint"); press(); check(over() == 0, "and off");
-        VideoSetupManager.bright = true; int early = 0; for (int i = 0; i < 800 && VideoSetupManager.dim == 2; i++) { Handler.run(10); if ((over() >>> 24) > 100) early += 10; } check(VideoSetupManager.dim == 1 && VideoSetupManager.under > 170, "day again within seconds, the veil on the screen before the car switches (" + VideoSetupManager.under + ")"); check(early >= 50 && early <= 200, "and only just before (" + early + " ms)");
+        VideoSetupManager.bright = true; int early = 0; for (int i = 0; i < 800 && VideoSetupManager.dim == 2; i++) { Handler.run(10); if ((over() >>> 24) > 100) early += 10; } check(VideoSetupManager.dim == 1 && VideoSetupManager.under > 170, "day again within seconds, the veil on the screen before the car switches (" + VideoSetupManager.under + ")"); check(early >= 30 && early <= 120, "and only just before (" + early + " ms)");
         int ticks = VideoSetupManager.dims; Handler.run(3000); check(VideoSetupManager.dims == ticks, "sent once"); Handler.run(2500); check(over() == 0, "lifted");
         VideoSetupManager.bright = false; for (int i = 0; i < 900 && over() == 0; i++) Handler.run(100); Handler.run(1000); PgsManager.listener.onRearViewStatusChanged(true); check(over() == 0, "a camera in the middle of it: no veil"); PgsManager.listener.onRearViewStatusChanged(false);
         VideoSetupManager.bright = true; Handler.run(9000); check(VideoSetupManager.dim == 1 && over() == 0, "light again in the middle of it: day, nothing left over");
@@ -139,7 +139,7 @@ public class CarTest {
         on(false); Handler.run(2000); check(lv() == 8, "cluster: and gives it back");
         com.hkmc.micom.VehicleInfoManager.off = 1; on(true); Handler.run(15000); check(Keeper.prefs(new Context()).getInt("clusterNight", 0) == 8, "cluster: a car that takes one less isn't the owner");
         com.hkmc.micom.VehicleInfoManager.off = 0; on(false); Handler.run(2000); check(lv() == 8, "cluster: theirs after that too");
-        check(Math.abs(Keeper.veil(14) - 0.71) < 0.001 && Math.abs(Keeper.veil(20) - 0.45) < 0.001 && Keeper.veil(1) <= 0.8 && Keeper.veil(-1) == 0.71, "the veil by the slider's night, as measured");
+        check(Math.abs(Keeper.veil(14) - 0.76) < 0.001 && Math.abs(Keeper.veil(20) - 0.45) < 0.001 && Keeper.veil(1) <= 0.9 && Keeper.veil(-1) == 0.71, "the veil by the slider's night, as measured");
         set("cluster", true); set("clusterNight", 20); set("clusterDay", 20); on(true); Handler.run(9000); VideoSetupManager.bright = false; int deep = 0;
         for (int i = 0; i < 1000 && VideoSetupManager.dim != 2; i++) { Handler.run(100); if (VideoSetupManager.dim != 2) deep = Math.max(deep, over() >>> 24); }
         check(VideoSetupManager.dim == 2 && deep > 105 && deep < 120, "night at 20: the fade ends higher (" + deep + ")"); VideoSetupManager.bright = true; Handler.run(9000); on(false); Handler.run(2000); check(lv() == 8, "and theirs again");

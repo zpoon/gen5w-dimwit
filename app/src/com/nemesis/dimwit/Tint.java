@@ -58,7 +58,7 @@ class Tint {
     void veil(double goal, final Runnable then) {
         final boolean up = ready;
         veil(goal, 0);
-        main.post(new Runnable() { @Override public void run() { main.postDelayed(then, up ? 70 : 250); } });
+        main.post(new Runnable() { @Override public void run() { main.postDelayed(then, up ? 40 : 250); } });
     }
 
     void veil(double goal, long time) {
