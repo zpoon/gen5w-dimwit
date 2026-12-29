@@ -37,23 +37,30 @@ public final class Restore {
             if (was[0] == Screen.HAND) k.getMethod("setManualBrightness", int.class).invoke(v, was[1] * 10);
             if (was[0] == Screen.AUTO || was[0] == Screen.HAND) k.getMethod("setNewBrightnessSettingOption", int.class).invoke(v, was[0]);
             if (was[2] >= 0) k.getMethod("setDim", int.class).invoke(v, was[2]);
+            if (was[3] >= 1) {
+                String sn = (String) Class.forName("com.hkmc.Service").getField("SYSTEM_SERVICE").get(null);
+                Object sb = Class.forName("android.os.ServiceManager").getMethod("getService", String.class).invoke(null, sn);
+                Object sys = Class.forName("com.hkmc.micom.ISystemService$Stub").getMethod("asInterface", IBinder.class).invoke(null, sb);
+                Class.forName("com.hkmc.micom.ISystemService").getMethod("setRheostatLevel", int.class).invoke(sys, was[3]);
+            }
             taken.delete();
             said = "the screen is the car's again";
         } catch (Throwable t) { said = "couldn't put the screen back: " + Screen.root(t) + ". Turn \"Brightness Auto-Adjusts\" on in the car's display settings"; }
         System.out.println(said);
     }
 
-    /** "mode,level,look" as noted before we changed it; mode 3: level is both of the older cars' levels (Screen.pair). Mode 0 and look -1: not ours. Not readable: the car's own automatic, both */
+    /** "mode,level,look" and maybe ",cluster" as noted before we changed it; mode 3: level is both of the older cars' levels (Screen.pair). Mode 0 and look -1: not ours. Not readable: the car's own automatic, both */
     static int[] was(String s) {
         try {
             String[] x = s.trim().split(",");
-            int m = Integer.parseInt(x[0]), l = Integer.parseInt(x[1]), d = Integer.parseInt(x[2]);
-            if (m == 0 && d >= 0 && d <= 3) return new int[] { 0, -1, d };
+            int m = Integer.parseInt(x[0]), l = Integer.parseInt(x[1]), d = Integer.parseInt(x[2]), c = x.length > 3 ? Integer.parseInt(x[3]) : -1;
+            if (c < 1 || c > 21) c = -1;
             if (d < 0 || d > 3) d = -1;
-            if (m == Screen.HAND && l >= 1 && l <= 100) return new int[] { m, l, d };
-            if (m == Screen.PAIR && l >= 0 && l <= 65535) return new int[] { m, l, d };
-            if (m == Screen.AUTO) return new int[] { m, -1, d };
+            if (m == 0 && (d >= 0 || c >= 0)) return new int[] { 0, -1, d, c };
+            if (m == Screen.HAND && l >= 1 && l <= 100) return new int[] { m, l, d, c };
+            if (m == Screen.PAIR && l >= 0 && l <= 65535) return new int[] { m, l, d, c };
+            if (m == Screen.AUTO) return new int[] { m, -1, d, c };
         } catch (RuntimeException e) { }
-        return new int[] { Screen.AUTO, -1, 0 };
+        return new int[] { Screen.AUTO, -1, 0, -1 };
     }
 }

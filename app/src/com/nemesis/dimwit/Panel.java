@@ -292,18 +292,31 @@ final class Panel extends View {
         String say = s.road ? "Dark road mode is on." : !s.on ? s.carAuto ? "You picked a mode in the car's settings, so this went off." : "The car switches by itself."
             : Double.isNaN(s.light) ? "Waiting for the car to say day or night." : s.turning ? "Going to night" : s.dimsIn > 0 && !s.night ? "It got darker. Night in " + s.dimsIn + " s if it stays that way." : "Steady";
         int dim = prefs.getInt("dim", 60), extra = prefs.getInt("extra", 0);
-        rows(c, 118, new String[][] {
+        final boolean cluster = s.clusterOn && s.clusterMost > 0;
+        rows(c, 98, new String[][] {
             { null, "Your car has one brightness for day and one for night. This stops it jumping to night under a bridge." },
             { "Now", say },
             { "How bright", "Set day and night in the car's Display settings. Its sensor gives no finer light, so no curve." },
             { "Wait to dim", "How long it has to stay dark first. Shorter in Park." },
             { "Extra dim", "Darker than the car goes, only when it's dark outside." },
+            { "Steady cluster", s.clusterMost < 1 ? "Not on your car: it doesn't let apps set the cluster's light." : cluster ? "Bright by day, then fades to this level at night. May change the button lights too."
+                : "Makes the instrument cluster's own jump small." },
         });
         toggle(c, "Steady brightness", L, r, 109, "on", s.on);
-        text(c, now, r, 283, 36, s.on || s.road ? SUN : SOFT, Paint.Align.RIGHT, true);
-        text(c, "Day " + (s.both >> 8) + ", night " + (s.both & 255), r, 401, 30, INK, Paint.Align.RIGHT, true);
-        step(c, null, dim < 120 ? dim + " s" : dim / 60 + " min", L, r, 486, "dim", DIMS, dim);
-        step(c, null, extra == 0 ? "Off" : extra + "%", L, r, 604, "extra", Shade.EXTRA, extra);
+        text(c, now, r, 260, 36, s.on || s.road ? SUN : SOFT, Paint.Align.RIGHT, true);
+        text(c, "Day " + (s.both >> 8) + ", night " + (s.both & 255), r, 356, 30, INK, Paint.Align.RIGHT, true);
+        step(c, null, dim < 120 ? dim + " s" : dim / 60 + " min", L, r, 417, "dim", DIMS, dim);
+        step(c, null, extra == 0 ? "Off" : extra + "%", L, r, 515, "extra", Shade.EXTRA, extra);
+        if (s.clusterMost < 1) return;
+        final float t = cluster ? r - 264 : r;
+        round(c, t - 104, 623, t, 675, 26, cluster ? SUN : 0xFF4A505C);
+        p.setColor(cluster ? ON_SUN : INK); c.drawCircle(cluster ? t - 26 : t - 78, 649, 19, p);
+        hit(t - 130, 613, t, 685, new Tap() { public void go() { prefs.edit().putBoolean("cluster", !s.clusterOn).commit(); Keeper.changed(); } });
+        if (!cluster) return;
+        int[] levels = new int[s.clusterMost];
+        for (int k = 0; k < levels.length; k++) levels[k] = k + 1;
+        int night = prefs.getInt("clusterNight", s.clusterMost);
+        step(c, null, String.valueOf(night), L, r, 613, "clusterNight", levels, night);
     }
 
     private void warmth(Canvas c) {

@@ -17,8 +17,9 @@ Read from US Ioniq 5 firmware 260903 (method names checked on the six US builds 
 - Light or dark look: `VideoSetupManager.setDim(0 automatic | 1 day | 2 night | 3 automatic)`. CarPlay's night mode follows it (`DipoService`'s listener).
 - `VideoSetupManager.setDisplayAttribute(mode, attribute, value)`: attributes 1 contrast, 2 hue, 3 saturation, for the main screen and each camera apart. The camera ones stay the car's.
 
-## The instrument cluster (read 2026-12-29, 260903; nothing used, nothing tried)
+## The instrument cluster (firmware read 2026-12-29, 260903)
 
 - Its day and night: no call found that holds it. The cluster goes by the car's own signal, whatever `setDim` says to the center screen.
 - Its light level (with the buttons' light, probably): `com.hkmc.micom.VehicleInfoManager` `getAvailableRheostatLevel()` (0: not on this car; the car's Vehicle settings take 1 as levels 1 to 20), `getRheostatLevel()`, `setRheostatLevel(int)` (a message to the MICOM), `getClusterBrightness()` (read only); changes come as `com.mobis.intent.action.RHEOSTAT_LEVEL_CHANGED`.
-- Idea, only with the owner's OK as it's a new thing to set: while day is held, keep this level at its highest, so the cluster's own jump to night is small; once it's really dark, step it down to the owner's level. Works only if the level still counts at night, and if the car has it.
+- Used since 0.1.0-beta.16 (Nick's OK, 2026-12-29), only for older cars, with its own switch, off by default: while day is held the level is at its highest, so the cluster's own jump to night is small; once it's really dark it steps down to the owner's. His test on a US 2023 Ioniq 5 SEL, 260903, by hand: level 20 and a light on the sensor, "much less noticeable than before"; the car offers him 1 to 20. Not yet seen: the call itself on a car, and whether the buttons' light follows.
+- `setRheostatLevel` review: one int; the system service hands it to the MICOM as the car's own Vehicle settings do. Only 1 to 20 (21 where the car says kind 2) is ever sent, only when the car says it has levels. The owner's level is in `taken` (4th figure) before the first change and goes back on every way out. No commands under a bridge. Another level seen for 3 s is the owner's, unless it came with the car's own change to day or night or is one off right after ours.

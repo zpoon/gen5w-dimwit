@@ -10,6 +10,7 @@ import java.lang.reflect.InvocationTargetException;
  * by name, as the car's display settings use them. Review: notes/brightness.md. Only these are ever set:
  *   setNewBrightnessSettingOption(1 automatic | 2 by hand), setManualBrightness(level x 10), setDim(0 to 3)
  * and on a car with the older sensor (a US 2023 Ioniq 5 SEL is one): setDimmingDayBrightness, setDimmingNightBrightness
+ * and, only with the owner's switch for it: setRheostatLevel, the light level of the instrument cluster.
  * Calls can wait on the car's services: never on the main thread.
  */
 final class Screen {
@@ -18,7 +19,7 @@ final class Screen {
     static final int PAIR = 3;
     static volatile String error;
 
-    private final Object video, cluster, filter;
+    private final Object video, cluster, filter, car;
     private static Object sys;
 
     Screen(Context c) {
@@ -26,7 +27,8 @@ final class Screen {
         cluster = make(c, "com.hkmc.cluster.ClusterManager");
         String e = error;
         filter = make(c, "com.hkmc.bluelight.BluelightManager");
-        error = e;   // not every unit has one
+        car = make(c, "com.hkmc.micom.VehicleInfoManager");
+        error = e;   // not every unit has these
     }
 
     private static Object make(Context c, String name) {
@@ -85,6 +87,13 @@ final class Screen {
     int look() { return number(call(video, "getDim"), -1); }
 
     boolean look(int v) { return v >= 0 && v <= 3 && call(video, "setDim", v) != null; }
+
+    /** the instrument cluster's highest light level (the lowest is 1), as the car's Vehicle settings have it; -1: this car lets no app set it */
+    int clusterMost() { int k = number(call(car, "getAvailableRheostatLevel"), 0); return k == 1 ? 20 : k == 2 ? 21 : -1; }
+
+    int cluster() { int v = number(call(car, "getRheostatLevel"), -1); return v < 1 || v > 21 ? -1 : v; }
+
+    boolean cluster(int v) { return v >= 1 && v <= 21 && call(car, "setRheostatLevel", v) != null; }
 
     /** the car's own blue light filter is switched on (it's off over CarPlay and Android Auto) */
     boolean ownFilter() { return number(call(filter, "isEnable"), 0) == 1; }

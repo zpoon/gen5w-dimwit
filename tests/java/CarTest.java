@@ -100,8 +100,39 @@ public class CarTest {
         VideoSetupManager.bright = false; Handler.run(20000); press(); check(VideoSetupManager.dim == 2, "dark road by itself"); press(); check(VideoSetupManager.dim == 0 && !f("taken").exists(), "and back to the car's");
         on(true); Handler.run(10000); android.os.SystemClock.now += 100000; Handler.run(3000); VideoSetupManager.dim = 1; Handler.run(4000);
         check(!Keeper.state.on && Keeper.state.carAuto && VideoSetupManager.dim == 1, "the owner picks a mode in the car's settings: theirs"); VideoSetupManager.dim = 0;
+        clusters();
         int[] w = Restore.was("3,4614,-1"); check(w[0] == 3 && w[1] >> 8 == 18 && (w[1] & 255) == 6, "Restore still reads what beta.11 kept");
         VideoSetupManager.light = true; VideoSetupManager.dayLevel = VideoSetupManager.nightLevel = -1; VideoSetupManager.bright = true;
+    }
+
+    static int lv() { return com.hkmc.micom.VehicleInfoManager.level; }
+    static void clusters() {
+        VideoSetupManager.dim = 0; VideoSetupManager.bright = true; on(false); Handler.run(2000); set("cluster", true); on(true); Handler.run(8000);
+        check(lv() == 8 && Keeper.state.clusterMost < 1, "cluster: a car that lets no app set it: nothing");
+        on(false); stop(); com.hkmc.micom.VehicleInfoManager.kind = 1; start(); set("cluster", false); on(true); Handler.run(8000);
+        check(lv() == 8 && com.hkmc.micom.VehicleInfoManager.sets == 0, "cluster: never without its own switch");
+        set("cluster", true); Handler.run(2000); check(lv() == 20 && Keeper.line(f("taken")).endsWith(",8"), "cluster: at its highest while day is held, their 8 kept");
+        int n = com.hkmc.micom.VehicleInfoManager.sets;
+        for (int i = 0; i < 10; i++) { VideoSetupManager.bright = false; Handler.run(20000); VideoSetupManager.bright = true; Handler.run(8000); }
+        check(com.hkmc.micom.VehicleInfoManager.sets == n && lv() == 20, "cluster: ten bridges, not one command");
+        VideoSetupManager.bright = false; int big = 0, last = 20; for (int i = 0; i < 1000; i++) { Handler.run(100); big = Math.max(big, last - lv()); last = lv(); }
+        check(lv() == 8 && big == 1 && com.hkmc.micom.VehicleInfoManager.sets == n + 12, "cluster: night, a step at a time down to 8");
+        com.hkmc.micom.VehicleInfoManager.level = 5; Handler.run(6000); check(lv() == 5 && Keeper.prefs(new Context()).getInt("clusterNight", 0) == 5, "cluster: set by hand at night: that's the level now");
+        set("clusterNight", 6); Handler.run(3000); check(lv() == 6, "cluster: and from the app");
+        VideoSetupManager.bright = true; Handler.run(6000); check(lv() == 20, "cluster: day, up at once");
+        com.hkmc.micom.VehicleInfoManager.level = 10; Handler.run(9000); check(lv() == 10, "cluster: set by hand by day: not fought over");
+        set("cluster", false); check(lv() == 10 && Keeper.line(f("taken")).split(",").length == 3, "cluster off: their level");
+        set("cluster", true); Handler.run(2000); check(lv() == 20, "on again"); on(false); Handler.run(2000); check(lv() == 10 && !f("taken").exists(), "steady brightness off: theirs too");
+        com.hkmc.micom.VehicleInfoManager.level = 8; on(true); Handler.run(9000); check(lv() == 20, "cluster: day again");
+        VideoSetupManager.bright = false; com.hkmc.micom.VehicleInfoManager.level = 4; Handler.run(12000);
+        check(lv() == 20 && Keeper.prefs(new Context()).getInt("clusterNight", 0) == 8, "cluster: a car with a level for each: under a bridge ours again, theirs not lost");
+        VideoSetupManager.bright = true; Handler.run(9000); stop(); start(); Handler.run(4000);
+        check(lv() == 20 && Keeper.line(f("taken")).endsWith(",8"), "cluster: a restart by day still knows their 8");
+        on(false); Handler.run(2000); check(lv() == 8, "cluster: and gives it back");
+        com.hkmc.micom.VehicleInfoManager.off = 1; on(true); Handler.run(15000); check(Keeper.prefs(new Context()).getInt("clusterNight", 0) == 8, "cluster: a car that takes one less isn't the owner");
+        com.hkmc.micom.VehicleInfoManager.off = 0; on(false); Handler.run(2000); check(lv() == 8, "cluster: theirs after that too");
+        int[] w = Restore.was("0,-1,0,8"), x = Restore.was("0,-1,-1,8"), y = Restore.was("0,-1,0"); check(w[2] == 0 && w[3] == 8 && x[0] == 0 && x[2] == -1 && x[3] == 8 && y[3] == -1, "Restore reads it");
+        set("cluster", false); com.hkmc.micom.VehicleInfoManager.kind = 0;
     }
 
     /** the tint and the light or dark look, with brightness off: each works by itself */

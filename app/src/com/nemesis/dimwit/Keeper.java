@@ -46,7 +46,7 @@ public final class Keeper extends Service {
         double light = Double.NaN, wanted = Double.NaN, target = Double.NaN;
         boolean held, carAuto;    // carAuto: the owner turned the car's own back on
         boolean warmOn, themeOn, themeOff, night, camera, phone, ownFilter, cameraKnown = true;   // themeOff: the owner chose a look in the car's settings
-        boolean turning;
+        boolean turning, clusterOn; int clusterMost = -1;     // the instrument cluster's highest light level, -1: not for apps on this car
         boolean pair, guess; int both = -1;     // pair: a car with only a day and a night brightness, both: those; guess: no light readings, its day or night instead
         boolean road, mod; boolean[] key = new boolean[2];     // road: dark road mode; key: which star keys are ours
         double warmth = Double.NaN, warmthWanted = Double.NaN; int tint;
@@ -69,7 +69,7 @@ public final class Keeper extends Service {
     private Curve warm = Curve.first(Curve.WARM);
     private Tint tint;
     private Cameras cameras;
-    private int[] had = { 0, -1, -1 };        // what the car had, as in "taken" (Restore.was)
+    private int[] had = { 0, -1, -1, -1 };        // what the car had, as in "taken" (Restore.was)
     private int lookSet = -1;
     private boolean night, ownFilter, cameraKnown = true;
     private long cameraTry, lookAt;
@@ -372,10 +372,12 @@ public final class Keeper extends Service {
     }
 
     /** what the car had, on storage before anything is changed; the file goes when nothing is ours */
-    private boolean note(int mode, int level, int dim) {
+    private boolean note(int mode, int level, int dim) { return note(mode, level, dim, had[3]); }
+
+    private boolean note(int mode, int level, int dim, int cluster) {
         File f = new File(getFilesDir(), TAKEN);
-        if (mode == 0 && dim < 0 ? f.exists() && !f.delete() : !write(f, mode + "," + level + "," + dim)) return false;
-        had = new int[] { mode, level, dim };
+        if (mode == 0 && dim < 0 && cluster < 0 ? f.exists() && !f.delete() : !write(f, mode + "," + level + "," + dim + (cluster < 0 ? "" : "," + cluster))) return false;
+        had = new int[] { mode, level, dim, cluster };
         return true;
     }
 
@@ -425,21 +427,79 @@ public final class Keeper extends Service {
             if (pair && road) look(p, now, 2);
             else if (!Double.isNaN(look.target())) look(p, now, look.target() < 50 ? 2 : 1);
         }
+        if (cluster(p, now, gone)) fading = true;
+        s.clusterMost = most; s.clusterOn = p.getBoolean("cluster", false);
         s.night = lookSet == 2; s.turning = turnAt >= 0;
         return fading || turnAt >= 0;
     }
     private volatile boolean overPhone = true;
+
+    // The instrument cluster jumps by itself, and nothing holds it. But at its highest level its night is nearly its day (Nick's car,
+    // 2026-12-29). So while day is held its level is at its highest, and once it's really night it steps down to the owner's.
+    private int most = -1, clusterSent = -1, clusterSeen = -1;
+    private long clusterAt, clusterOdd = -1, clusterFlip = -100000;   // ours sent, another level first seen, the car went to day or night
+    private Boolean clusterDay;
+    private boolean clusterTheirs;       // set by hand by day: left alone until the next night
+
+    /** true while it steps down */
+    private boolean cluster(SharedPreferences p, long now, boolean gone) {
+        if (!pair || gone) return false;
+        if (most < 0) most = screen.clusterMost();
+        boolean on = p.getBoolean("cluster", false) && p.getBoolean("on", false) && most > 0;
+        if (!on) {
+            if (had[3] >= 1 && screen.cluster(had[3])) note(had[0], had[1], had[2], -1);
+            clusterSent = clusterSeen = -1; clusterOdd = -1; clusterTheirs = false;
+            return false;
+        }
+        int is = screen.cluster();
+        if (is < 0) return false;
+        if (had[3] < 1) {     // their level, before anything is changed
+            if (!note(had[0], had[1], had[2], is)) return false;
+            p.edit().putInt("clusterNight", is).commit();
+        }
+        int mine = Math.max(1, Math.min(most, p.getInt("clusterNight", had[3])));
+        if (day != null && !day.equals(clusterDay)) { if (clusterDay != null) clusterFlip = now; clusterDay = day; }
+        // Another level than ours, for 3 s: the owner's. Not one the car made of ours (one off, right after), nor one that came
+        // with its own change to day or night, if it keeps a level for each: then ours is sent again
+        if (clusterSeen < 0 || is == clusterSent || is == clusterSeen) { clusterSeen = is; clusterOdd = -1; }
+        else if (clusterOdd < 0) clusterOdd = now;
+        else if (now - clusterOdd >= 3000 && now - clusterAt >= 3000) {
+            boolean ours = clusterOdd - clusterAt < 3000 && Math.abs(is - clusterSent) == 1;
+            if (!ours) {
+                if (Math.abs(clusterOdd - clusterFlip) >= 5000) {
+                    mine = is; clusterTheirs = lookSet == 1;
+                    p.edit().putInt("clusterNight", is).commit();
+                }
+                clusterSent = is;
+            }
+            clusterSeen = is; clusterOdd = -1;
+        }
+        if (mine != had[3]) note(had[0], had[1], had[2], mine);
+        if (lookSet < 1) return false;
+        boolean dark = lookSet == 2 || turnAt >= 0;
+        if (dark) clusterTheirs = false;
+        else if (clusterTheirs) return false;
+        int goal = dark ? mine : most, from = clusterSent > 0 ? clusterSent : is;
+        if (goal == from) { clusterSent = from; return false; }
+        if (goal < from) {
+            long each = DOWN[Math.max(0, Math.min(2, p.getInt("fade", 1)))] / Math.max(1, most - mine);
+            if (now - clusterAt < each) return true;
+            goal = from - 1;
+        }
+        if (screen.cluster(goal)) { clusterSent = goal; clusterAt = now; }
+        return dark && goal != mine;
+    }
+
+    static final double VEIL = 0.6;
+    private static final long[] DOWN = { 12000, 6000, 3000 };
+    private static final long LIFT = 1800;
+    private long turnAt = -1;            // when the car is to switch to night, under the veil
 
     /**
      * On a car with only a day and a night brightness the change is a jump. So it's hidden: into the night the picture darkens to about
      * where night will be, the car switches under that, and the veil lifts; into the day the veil is there first. How far apart
      * a car's two levels are isn't known, hence the lifting: what doesn't match goes by softly.
      */
-    static final double VEIL = 0.6;
-    private static final long[] DOWN = { 12000, 6000, 3000 };
-    private static final long LIFT = 1800;
-    private long turnAt = -1;            // when the car is to switch to night, under the veil
-
     private boolean turn(SharedPreferences p, long now, int v) {
         if (v == 1) {
             if (turnAt >= 0) { turnAt = -1; tint.veil(0, LIFT / 2); }      // light again before it was night

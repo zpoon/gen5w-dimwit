@@ -4,7 +4,7 @@ Steady screen brightness for Gen5W head units (Android 4.4). One app (`com.nemes
 (`package/`, id `dimwit`) and an HMG-API mod (`dimwit/`). Maintainer: zpoon (Nick). Not on a car yet (2026-12-28; installed on Nick's car 2026-12-29, 0.1.0-beta.13 made for what it showed).
 
 ## Rules
-- The only things set: the screen's mode (automatic / by hand), its level, and the light or dark look (`setDim`) (`Screen`; review in `notes/brightness.md`). Nothing else in the car, and never the car's own `Settings.System` keys (read only).
+- The only things set: the screen's mode (automatic / by hand), its level, the light or dark look (`setDim`), and with its own switch the instrument cluster's light level (`setRheostatLevel`, Nick's OK 2026-12-29) (`Screen`; review in `notes/brightness.md`). Nothing else in the car, and never the car's own `Settings.System` keys (read only).
 - What the car had is on storage (`files/taken`) before the first change, and goes back on every way out: the switch, NEMESIS removal (`preun.sh`), HMG-API off or removal (`dimwit/svc/guard.sh`). A new way out needs a test in `tests/test_scripts.sh`.
 - The tint (`Tint`, `core/Shade`) never covers a camera: off at any sign of one (`Cameras`), and never shown if the car's camera service can't be reached. A new camera sign only ever adds to that. No sleep or health claims for warmth.
 - No list of car models: the car tells (`isNewLightSensorOn`, from its MICOM at start; the service has the same structure in the US Ioniq 5, a US Kia and an Indian Hyundai build). A US 2023 Ioniq 5 SEL (Nick's, 260903) says no (2026-12-29): `Keeper.pair`: a day and a night level that the car jumps between, and a sensor that only gives day or night (`getIlluminateStatus`; the reading is always 0). There the look is held (`setDim`), which holds the brightness with it, seen on his car; the levels stay the car's (the same number is brighter by day than by night, so they can't be made equal). Say "should work" until an owner's log confirms a model.
@@ -21,7 +21,7 @@ Steady screen brightness for Gen5W head units (Android 4.4). One app (`com.nemes
 
 ## Not known yet (light.csv from a car answers most)
 - How well the veil (`Keeper.turn`, `VEIL` 0.6) hides the jump on Nick's car: whether night is about where the darkened picture ends. A bump up or down as it switches means another number.
-- The instrument cluster on Nick's car switches day and night by itself while the center screen is held: nothing found yet that an app can hold it with. Its light level can be set on some cars: an idea in `notes/brightness.md`, waiting for Nick's test.
+- Steady cluster (`Keeper.cluster`, 0.1.0-beta.16): the call `setRheostatLevel` on a car, and whether the buttons' light follows it. Nothing holds the cluster's own day and night.
 - What the sensor really reads, night to noon, and which of its two scales a car has (`Light`).
 - Whether manual mode also sets the instrument cluster, and whether it survives a restart.
 - The star keys here (Kilowatch's same calls work on a US Ioniq 5 260903), as the package and as the mod.
