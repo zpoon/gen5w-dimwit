@@ -39,3 +39,8 @@ Read from US Ioniq 5 firmware 260903 (method names checked on the six US builds 
 
 - In the camera's light: day 1, night 0.30. Under the full veil (80 %) day went down to 0.15, then the car switched with the veil still on: under 0.01 for 0.3 s, and the veil's 0.7 s lift brought it to 0.30. Night's 0.30 was passed with the veil at 71 to 73 %.
 - So from beta.20 the veil ends at 71 % and goes in the same moment as the switch. The car's light changes within a few hundredths of a second of `setDim`.
+
+## A step between day and night (Nick, 2026-12-29)
+
+- With the sensor in shadow, not covered: the headlights come on and, with Steady brightness off, the center screen gets a little darker, while the car still says day (`getIlluminateStatus`). With Steady brightness on, the held day look holds this too. Not known: what the instrument cluster does then.
+- Likely the car's lights-on state, handled by the MICOM. The framework has a second lights signal, apart from the screen's day or night: `SystemService.onIlluminationStatus`. Not yet read on a car; it could be noted in light.csv.
