@@ -90,8 +90,7 @@ final class Screen {
             int v = number(call(video, m), Integer.MIN_VALUE); if (v != Integer.MIN_VALUE) to.put("(" + m + ")", String.valueOf(v));
         }
         int k = cluster(); if (k >= 0) to.put("(cluster)", String.valueOf(k));
-        k = clusterNow(); if (k >= 0) to.put("(cluster now)", String.valueOf(k));
-        Boolean on = lights(); if (on != null) to.put("(lights)", on ? "1" : "0");
+        to.put("(lamps)", Lamps.read().replace(',', ' '));
         error = e;
     }
 
@@ -112,12 +111,6 @@ final class Screen {
 
     /** the car's own idea of day (true) or night, for the log; null not known */
     Boolean day() { Object v = call(video, "getIlluminateStatus"); return v instanceof Boolean ? (Boolean) v : null; }
-
-    /** the car's lights on (its "tail status"), null not known: there may be a brightness of its own for that, between day and night */
-    Boolean lights() { Object v = call(car, "getAvTailStatus"); return v instanceof Boolean ? (Boolean) v : null; }
-
-    /** how bright the instrument cluster says it is; -1 not known. Its scale isn't known either */
-    int clusterNow() { return number(call(car, "getClusterBrightness"), -1); }
 
     /** the sensor's last reading; -1 none. 0 is also what it says before the first one, so that isn't taken here */
     int light() { int v = number(call(cluster, "getBrightnessSensorSingalValue"), -1); return v > 0 ? v : -1; }   // "Singal" is the car's spelling
