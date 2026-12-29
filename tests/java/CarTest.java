@@ -105,6 +105,10 @@ public class CarTest {
         on(true); Handler.run(10000); android.os.SystemClock.now += 100000; Handler.run(3000); VideoSetupManager.dim = 1; Handler.run(4000);
         check(!Keeper.state.on && Keeper.state.carAuto && VideoSetupManager.dim == 1, "the owner picks a mode in the car's settings: theirs"); VideoSetupManager.dim = 0;
         clusters();
+        Finder.gap = 2; Context x = new Context();
+        for (int i = 1; i <= 3; i++) { com.hkmc.telematics.hscan.tm_interface.ITM_HSCANService.Stub.shade = i == 2; Finder.run(x, i); for (int q = 0; q < 500 && Finder.done < i; q++) try { Thread.sleep(10); } catch (InterruptedException e) { } }
+        check(Finder.found.size() == 1 && Finder.found.get(0).equals("car.getLampOn  0 > 1 > 0"), "shadow test: finds the one that follows the shadow " + Finder.found);
+        check(com.hkmc.telematics.hscan.tm_interface.ITM_HSCANService.Stub.wrong == 0 && Finder.watched() == 3 && f(Finder.FILE).exists(), "and reads nothing else: no text, no setter, nothing named for one car");
         int[] w = Restore.was("3,4614,-1"); check(w[0] == 3 && w[1] >> 8 == 18 && (w[1] & 255) == 6, "Restore still reads what beta.11 kept");
         VideoSetupManager.light = true; VideoSetupManager.dayLevel = VideoSetupManager.nightLevel = -1; VideoSetupManager.bright = true;
     }

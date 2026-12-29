@@ -105,8 +105,9 @@ public class Preview {
         p.edit().putInt("which", 0).putBoolean("on", true).commit(); v.which = 0; v.open(0);
         s = state(300, -1, Double.NaN, -1); s.pair = s.guess = true; s.both = 5 << 8 | 5; Keeper.state = s; shot("50-older-day");
         s = state(2, -1, Double.NaN, 42); s.pair = s.guess = true; s.both = 5 << 8 | 5; Keeper.state = s; shot("51-older-bridge"); v.open(2); shot("52-older-road"); v.open(3); shot("53-older-settings"); v.open(0);
-        s.clusterMost = 20; shot("55-older-cluster-off"); s.clusterOn = true; p.edit().putInt("clusterNight", 8).commit(); s.day = true; s.lamps = "tail 1-1, head 1"; shot("56-older-cluster");
+        s.clusterMost = 20; shot("55-older-cluster-off"); s.clusterOn = true; p.edit().putInt("clusterNight", 8).commit(); s.day = true; shot("56-older-cluster");
         tap(1824, 453); check(p.getInt("clusterNight", 0) == 9, "cluster's night level"); p.edit().putBoolean("cluster", true).commit(); tap(1800, 243); check(!p.getBoolean("cluster", true), "cluster's switch");
+        v.open(4); shot("58-shadow"); Finder.done = 3; java.util.List<String> l = new java.util.ArrayList<String>(); for (int i = 0; i < 18; i++) l.add("body.onLampStatusChangedLonger" + i + "  0/0/0/0 > 1/1/0/0 > 0/0/0/0"); Finder.found = l; shot("59-shadow-found"); Finder.done = 0; Finder.found = new java.util.ArrayList<String>(); v.open(0);
         s.on = false; shot("54-older-off");
         p.edit().putString("hint", "0:2:55").commit(); Keeper.state = state(2, 55, 55, -1); shot("40-learned");
         s = state(2, 55, 55, -1); s.park = false; Keeper.state = s; shot("41-learned-driving"); Keeper.state = state(2, 55, 55, -1); shot("40-learned");

@@ -1,1 +1,1 @@
-package android.os; public class ServiceManager { public static IBinder getService(String n) { return n.equals("com.hkmc.micom.mode") ? new Binder() : null; } }
+package android.os; public class ServiceManager { public static IBinder getService(String n) { return n.equals("com.hkmc.micom.mode") || n.equals("tm_hscan_service") ? new Binder() : null; } }
