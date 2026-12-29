@@ -1,1 +1,1 @@
-package android.os; public interface IBinder { }
+package android.os; public interface IBinder { int FIRST_CALL_TRANSACTION = 1, LAST_CALL_TRANSACTION = 0xffffff, INTERFACE_TRANSACTION = 0x5f4e5446; interface DeathRecipient { void binderDied(); } void linkToDeath(DeathRecipient r, int f) throws RemoteException; }

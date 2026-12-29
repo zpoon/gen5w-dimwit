@@ -51,7 +51,7 @@ public final class Keeper extends Service {
         boolean pair, guess; int both = -1;     // pair: a car with only a day and a night brightness, both: those; guess: no light readings, its day or night instead
         boolean road, mod; boolean[] key = new boolean[2];     // road: dark road mode; key: which star keys are ours
         double warmth = Double.NaN, warmthWanted = Double.NaN; int tint;
-        Boolean park, day;
+        Boolean park, day; String lamps;      // lamps: whether the car's outside lights are on, Lamps
         String trouble;
         Light scale = new Light(null);
         float[] been = new float[BINS];
@@ -248,6 +248,7 @@ public final class Keeper extends Service {
         if (now - lastSlow >= 2000 || lastSlow == 0) {
             lastSlow = now;
             park = Screen.park(); day = screen.day();
+            if (pair) Lamps.listen(now);
             if (raw < 0) { int v = screen.light(); if (v > 0) { raw = v; light.read(v); } else screen.ask(); }
             if (on || road) on = (pair || owner(p)) && on;
             if (!Keys.known) Keys.who();
@@ -306,6 +307,7 @@ public final class Keeper extends Service {
             else if (sent < 0 && Screen.error != null && !Double.isNaN(out)) trouble = Screen.error;
         }
         State s = new State();
+        s.lamps = pair ? Lamps.state() : null;
         if (extras(p, now, l, s)) next = 250;
         log(now, l, want, ours, s);
         s.running = true; s.on = on; s.supported = supported; s.pair = pair; s.guess = guess; s.both = both; s.raw = raw; s.light = l; s.wanted = want;
@@ -605,8 +607,8 @@ public final class Keeper extends Service {
     /** light.csv: every change in the reading, at most one a second; about 2 MB kept. Nothing about where or how fast */
     private void log(long now, double l, double want, boolean on, State x) {
         if (now - lastLog < 950 || Double.isNaN(l)) return;
-        String s = String.format(Locale.US, "%d,%.0f,%.0f,%.0f,%d,%s,%s,%d,%s,%s", raw, l, want, steady.target(), on ? sent : -1,
-            day == null ? "" : day ? "day" : "night", park == null ? "" : park ? "P" : "", x.tint >>> 24, x.camera ? "camera" : "", x.phone ? "phone" : "");
+        String s = String.format(Locale.US, "%d,%.0f,%.0f,%.0f,%d,%s,%s,%d,%s,%s,%s", raw, l, want, steady.target(), on ? sent : -1,
+            day == null ? "" : day ? "day" : "night", park == null ? "" : park ? "P" : "", x.tint >>> 24, x.camera ? "camera" : "", x.phone ? "phone" : "", x.lamps == null ? "" : x.lamps.replace(',', ' '));
         if (!s.equals(logged)) {
             logged = s; lastLog = now;
             File f = new File(getFilesDir(), LOG);

@@ -1,0 +1,1 @@
+package android.os; public class Parcel { public int readInt() { return 0; } public void enforceInterface(String s) { } public void writeString(String s) { } public void writeNoException() { } public int dataSize() { return 0; } public void setDataPosition(int p) { } public void writeByteArray(byte[] b) { } }

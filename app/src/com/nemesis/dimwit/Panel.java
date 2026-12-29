@@ -295,7 +295,8 @@ final class Panel extends View {
         boolean may = s.clusterMost > 0, two = s.clusterOn && may;
         String[][] rows = new String[two ? 6 : 4][];
         int n = 0;
-        rows[n++] = new String[] { null, s.on || s.road || s.carAuto ? say : "Stops the screen jumping to night under a bridge." };
+        String car = s.day == null ? "" : "   Car: " + (s.day ? "day" : "night") + ", " + (s.lamps == null ? "lights: nothing heard yet" : s.lamps);
+        rows[n++] = new String[] { null, (s.on || s.road || s.carAuto ? say : "Stops the screen jumping to night under a bridge.") + car };
         rows[n++] = new String[] { may ? null : "Day and night brightness", !may ? "Not on your car: use the slider in its Display settings, for both."
             : two && !s.on ? "Waits for Steady brightness to be on." : two ? "Moves the car's own slider, for this screen and the instrument cluster." : "The car has one slider for both. This gives each its own place on it." };
         if (two) {
