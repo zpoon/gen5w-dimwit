@@ -97,6 +97,9 @@ public class CarTest {
         Handler.run(45000); check(Keeper.state.guess && day() >= 17 && night() == day(), "then goes by the car's day and night");
         n = VideoSetupManager.sets; VideoSetupManager.bright = false; Handler.run(20000); VideoSetupManager.bright = true; Handler.run(20000); check(VideoSetupManager.sets == n, "and waits out its flips too");
         VideoSetupManager.bright = false; Handler.run(120000); check(day() < 9, "night by the car's word: down"); on(false); Handler.run(2000);
+        stop(); Keeper.prefs(new Context()).edit().putBoolean("lit", false).commit(); start(); on(true); VideoSetupManager.bright = true; sensor(0, 90);
+        check(Keeper.state.guess && day() >= 17, "a sensor that only ever says 0 doesn't make it night all day");
+        sensor(700, 10); sensor(0, 1); check(!Keeper.state.guess && Keeper.state.light == 0, "once it has said anything else, 0 is dark"); on(false); Handler.run(2000);
         VideoSetupManager.light = true; VideoSetupManager.dayLevel = VideoSetupManager.nightLevel = -1; VideoSetupManager.bright = true;
     }
 

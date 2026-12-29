@@ -21,6 +21,7 @@ Steady screen brightness for Gen5W head units (Android 4.4). One app (`com.nemes
 
 ## Not known yet (light.csv from a car answers most)
 - On an older car: what range the levels have, whether setting the level not in use changes the screen, and whether the sensor's readings come at all (without: the car's own day or night after a minute).
+- Nick's car, 2026-12-29 1 AM: day 5, night 5, light 0, as a broadcast. Whether 0 is the dark or no sensor: a torch on the dash or a morning tells. Until it has said anything else, 0 isn't used (`Keeper.lit`).
 - What the sensor really reads, night to noon, and which of its two scales a car has (`Light`).
 - Whether manual mode also sets the instrument cluster, and whether it survives a restart.
 - The star keys here (Kilowatch's same calls work on a US Ioniq 5 260903), as the package and as the mod.

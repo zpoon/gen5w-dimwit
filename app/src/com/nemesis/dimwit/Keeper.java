@@ -85,6 +85,7 @@ public final class Keeper extends Service {
     private volatile int seenLo, seenHi;
     private double light1 = Double.NaN;       // the light we go by now
     private long since = -1;
+    private boolean lit;                      // the sensor has said something else than 0, ever
     private Curve curve = Curve.first(0);
     private int raw = -1, sent = -1, took;
     private long tookAt, tryUntil, lastLog, lastSlow, lastBin, sentAt;
@@ -125,6 +126,7 @@ public final class Keeper extends Service {
         tint = new Tint(this);
         cameras = new Cameras(this, new Runnable() { @Override public void run() { cover(); } });
         light = new Light(prefs(this).getString("scale", null));
+        lit = prefs(this).getBoolean("lit", false);
         String[] b = prefs(this).getString("been", "").split(",");
         if (b.length == BINS) for (int i = 0; i < BINS; i++) try { been[i] = Float.parseFloat(b[i]); } catch (NumberFormatException e) { }
         thread = new HandlerThread("dimwit");
@@ -316,9 +318,12 @@ public final class Keeper extends Service {
         boolean setup = pair && (setting || hi - lo < 3), supported = modern || pair && !setup;
         if (since < 0) since = now;
         double l = Double.NaN, want = Double.NaN;
-        // a car that never tells of its light sensor: its own day or night, as two amounts of light
-        boolean guess = raw < 0 && now - since > 60000 && day != null;
-        light1 = raw >= 0 ? light.of(raw) : guess ? day ? 300 : 2 : Double.NaN;
+        // A car that never tells of its light sensor, or only ever said 0 (a US 2023 Ioniq 5 at night: dark, or nothing?): its own
+        // day or night, as two amounts of light. A 0 is believed once there has been anything else, or it would be night all day
+        if (raw > 0 && !lit) { lit = true; p.edit().putBoolean("lit", true).commit(); }
+        boolean real = raw > 0 || raw == 0 && lit;
+        boolean guess = !real && now - since > 60000 && day != null;
+        light1 = real ? light.of(raw) : guess ? day ? 300 : 2 : Double.NaN;
         if (!Double.isNaN(light1)) {
             l = light1;
             lesson.light(now, l);
