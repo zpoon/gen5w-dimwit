@@ -158,7 +158,7 @@ public final class Keeper extends Service {
         if (k != null) k.h.post(new Runnable() { @Override public void run() { k.settings(); k.steady.release(k.wanted());
             if (!Double.isNaN(k.light1)) {
                 double l = k.light1;
-                k.cool.release(k.warm.level(l)); k.clear.release(k.clearness(l));
+                k.cool.release(k.coolness(l)); k.clear.release(k.clearness(l));
             }
         } });
     }
@@ -403,6 +403,17 @@ public final class Keeper extends Service {
 
     // ---- the tint, and the light or dark look -----------------------------------------------------------
 
+    /** how warm at night (0 to 100) on a car that only says day or night; at first what the curve had there */
+    static int warmNight(Context c) {
+        int v = prefs(c).getInt("warmNight", -1);
+        return v >= 0 ? Math.min(100, v) : (int) Math.round((100 - curve(c, Curve.WARM).level(0)) / 5) * 5;
+    }
+
+    /** how cool the picture is to be in this light */
+    private double coolness(double l) {
+        return !pair ? warm.level(l) : Double.isNaN(l) || l > (Light.NIGHT + Light.DAY) / 2.0 ? 100 : 100 - warmNight(this);
+    }
+
     private double clearness(double l) { return 100 - extra * Shade.dark(l); }
     private int extra;
 
@@ -416,7 +427,7 @@ public final class Keeper extends Service {
             cool = pace(p, new Steady()); clear = pace(p, new Steady());
         } else {
             cool.begin(100); clear.begin(100);
-            double c = cool.tick(now, warmOn ? warm.level(l) : 100, parked), d = clear.tick(now, clearness(l), parked);
+            double c = cool.tick(now, warmOn ? coolness(l) : 100, parked), d = clear.tick(now, clearness(l), parked);
             if (Double.isNaN(c)) c = 100;
             if (Double.isNaN(d)) d = 100;
             if (now < tryUntil && tryWarm) c = tryLevel;
@@ -434,7 +445,7 @@ public final class Keeper extends Service {
         }
         tint.color(argb);
         s.tint = tint.shown();
-        if (!Double.isNaN(l)) s.warmthWanted = 100 - warm.level(l);
+        if (!Double.isNaN(l)) s.warmthWanted = 100 - coolness(l);
         s.warmOn = warmOn; s.themeOn = themeOn; s.themeOff = p.getBoolean("themeOff", false); s.ownFilter = ownFilter; s.cameraKnown = cameraKnown;
 
         if (!themeOn || gone) {

@@ -104,7 +104,11 @@ public class Preview {
         tap(200, 60); check(v.page == 0 && !v.shown().warm, "and back to Brightness");
         p.edit().putInt("which", 0).putBoolean("on", true).commit(); v.which = 0; v.open(0);
         s = state(300, -1, Double.NaN, -1); s.pair = s.guess = true; s.both = 5 << 8 | 5; Keeper.state = s; shot("50-older-day");
-        s = state(2, -1, Double.NaN, 42); s.pair = s.guess = true; s.both = 5 << 8 | 5; Keeper.state = s; shot("51-older-bridge"); v.open(2); shot("52-older-road"); v.open(3); shot("53-older-settings"); v.open(0);
+        s = state(2, -1, Double.NaN, 42); s.pair = s.guess = true; s.both = 5 << 8 | 5; Keeper.state = s; shot("51-older-bridge"); v.open(2); shot("52-older-road"); v.open(3); shot("53-older-settings"); v.open(1); shot("54-older-warmth"); int was0 = Keeper.warmNight(v.getContext());
+        touch(0, 710, 584 - was0 * 4.56f + 20); touch(1, 710, 584 - was0 * 4.56f + 20); check(Keeper.warmNight(v.getContext()) == was0, "taking hold of the night's warmth leaves it there");
+        drag(710, 584 - was0 * 4.56f, 710, 584 - 95 * 4.56f); check(Keeper.warmNight(v.getContext()) == 95, "dragged up is warmer"); shot("55-older-warmth-most");
+        s.park = false; drag(710, 200, 710, 500); check(Keeper.warmNight(v.getContext()) == 95, "not while driving"); shot("56-older-warmth-driving"); s.park = true;
+        tap(710, 584); check(Keeper.warmNight(v.getContext()) == 0, "a tap sets it"); s.warmOn = false; s.light = 600; shot("57-older-warmth-off"); s.warmOn = true; s.light = 2; v.open(0);
         s.clusterMost = 20; shot("55-older-cluster-off"); s.clusterOn = true; p.edit().putInt("clusterNight", 8).commit(); s.day = true; shot("56-older-cluster");
         tap(1824, 453); check(p.getInt("clusterNight", 0) == 9, "cluster's night level"); p.edit().putBoolean("cluster", true).commit(); tap(1800, 243); check(!p.getBoolean("cluster", true), "cluster's switch");
         s.on = false; shot("54-older-off");

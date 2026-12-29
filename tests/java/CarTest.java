@@ -97,6 +97,10 @@ public class CarTest {
         int ticks = VideoSetupManager.dims; Handler.run(3000); check(VideoSetupManager.dims == ticks, "sent once"); Handler.run(2500); check(over() == 0, "lifted");
         VideoSetupManager.bright = false; for (int i = 0; i < 900 && over() == 0; i++) Handler.run(100); Handler.run(1000); PgsManager.listener.onRearViewStatusChanged(true); check(over() == 0, "a camera in the middle of it: no veil"); PgsManager.listener.onRearViewStatusChanged(false);
         VideoSetupManager.bright = true; Handler.run(9000); check(VideoSetupManager.dim == 1 && over() == 0, "light again in the middle of it: day, nothing left over");
+        VideoSetupManager.bright = true; set("warm", true); set("warmNight", 40); Handler.run(100000); check((over() >>> 24) <= 1, "warmth, never by day");
+        VideoSetupManager.bright = false; Handler.run(200000); int some = over() >>> 24; set("warmNight", 100); Handler.run(100000);
+        check(some > 1 && (over() >>> 24) > some, "one warmth for the night (" + some + "), and more of it (" + (over() >>> 24) + ")");
+        set("warmNight", 0); Handler.run(100000); check((over() >>> 24) <= 1, "none"); set("warm", false); VideoSetupManager.bright = true; Handler.run(100000);
         Keeper.prefs(new Context()).edit().remove("fade").commit(); Keeper.changed(); int once = VideoSetupManager.dims, most = 0; VideoSetupManager.bright = false; for (int i = 0; i < 900; i++) { Handler.run(100); most = Math.max(most, over() >>> 24); }
         check(VideoSetupManager.dim == 2 && VideoSetupManager.dims == once + 1 && most <= 1, "as it comes: night in one go after the wait, no veil, no flash"); VideoSetupManager.bright = true; for (int i = 0; i < 90; i++) { Handler.run(100); most = Math.max(most, over() >>> 24); }
         check(VideoSetupManager.dim == 1 && VideoSetupManager.dims == once + 2 && most <= 1, "and day the same way"); set("fade", 1);
