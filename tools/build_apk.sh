@@ -32,9 +32,11 @@ fi
 echo "== R.java =="
 "$BT/aapt" package -f -m -J "$OUT/gen" -M "$APP/AndroidManifest.xml" -S "$APP/res" -I "$AJ"
 echo "== javac =="
-javac -encoding UTF-8 -source 8 -target 8 -Xlint:-options -bootclasspath "$AJ" -classpath "$AJ" -d "$OUT/classes" $(find "$APP/src" "$OUT/gen" -name '*.java')
+mkdir -p "$OUT/stubs"   # a few of the car's own classes, to compile against: they never go into the app
+javac -encoding UTF-8 -source 8 -target 8 -Xlint:-options -bootclasspath "$AJ" -d "$OUT/stubs" $(find "$APP/stubs" -name '*.java')
+javac -encoding UTF-8 -source 8 -target 8 -Xlint:-options -bootclasspath "$AJ" -classpath "$AJ:$OUT/stubs" -d "$OUT/classes" $(find "$APP/src" "$OUT/gen" -name '*.java')
 echo "== dex (d8, min-api 19) =="
-"$BT/d8" --release --min-api 19 --lib "$AJ" --output "$OUT/dex" $(find "$OUT/classes" -name '*.class')
+"$BT/d8" --release --min-api 19 --lib "$AJ" --classpath "$OUT/stubs" --output "$OUT/dex" $(find "$OUT/classes" -name '*.class')
 V=$(sh "$ROOT/tools/version.sh" name); C=$(sh "$ROOT/tools/version.sh" code)
 echo "== package (version $V, code $C) =="
 sed -e "s/android:versionName=\"[^\"]*\"/android:versionName=\"$V\"/" \

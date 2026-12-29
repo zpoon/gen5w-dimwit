@@ -8,19 +8,22 @@ import java.lang.reflect.InvocationTargetException;
 /**
  * The head unit's own screen brightness (com.hkmc.setup.VideoSetupManager) and light sensor (com.hkmc.cluster.ClusterManager),
  * by name, as the car's display settings use them. Review: notes/brightness.md. Only these are ever set:
- *   setNewBrightnessSettingOption(1 automatic | 2 by hand), setManualBrightness(level x 10)
+ *   setNewBrightnessSettingOption(1 automatic | 2 by hand), setManualBrightness(level x 10), setDim(0 to 3)
  * Calls can wait on the car's services: never on the main thread.
  */
 final class Screen {
     static final int AUTO = 1, HAND = 2;
     static volatile String error;
 
-    private final Object video, cluster;
+    private final Object video, cluster, filter;
     private static Object sys;
 
     Screen(Context c) {
         video = make(c, "com.hkmc.setup.VideoSetupManager");
         cluster = make(c, "com.hkmc.cluster.ClusterManager");
+        String e = error;
+        filter = make(c, "com.hkmc.bluelight.BluelightManager");
+        error = e;   // not every unit has one
     }
 
     private static Object make(Context c, String name) {
@@ -58,6 +61,14 @@ final class Screen {
     int least() { int v = number(call(video, "getMinManualBrightLevel"), 10) / 10; return v < 1 || v > 60 ? 1 : v; }
 
     boolean level(int v) { return v >= 1 && v <= 100 && call(video, "setManualBrightness", v * 10) != null; }
+
+    /** the light or dark look: 0 automatic, 1 day, 2 night, 3 automatic too; -1 not known. CarPlay and Android Auto follow it */
+    int look() { return number(call(video, "getDim"), -1); }
+
+    boolean look(int v) { return v >= 0 && v <= 3 && call(video, "setDim", v) != null; }
+
+    /** the car's own blue light filter is switched on (it's off over CarPlay and Android Auto) */
+    boolean ownFilter() { return number(call(filter, "isEnable"), 0) == 1; }
 
     /** the car's own idea of day (true) or night, for the log; null not known */
     Boolean day() { Object v = call(video, "getIlluminateStatus"); return v instanceof Boolean ? (Boolean) v : null; }

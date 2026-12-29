@@ -12,6 +12,8 @@ public class Context {
     public ContentResolver getContentResolver() { return new ContentResolver(); }
     public File getFilesDir() { files.mkdirs(); return files; }
     public Context getApplicationContext() { return this; }
+    public static final String WINDOW_SERVICE = "window";
+    public Object getSystemService(String n) { return android.view.WindowManager.it; }
     public Object startService(Intent i) { return null; }
     public Intent registerReceiver(BroadcastReceiver r, IntentFilter f, String p, android.os.Handler h) { receivers.add(r); return null; }
     public void unregisterReceiver(BroadcastReceiver r) { receivers.remove(r); }

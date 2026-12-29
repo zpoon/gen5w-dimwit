@@ -10,5 +10,8 @@ public class VideoSetupManager {
     public int getLastManualBrightLevel() { return level; }
     public int getMinManualBrightLevel() { return 10; }
     public void setManualBrightness(int v) { if (v < 10 || v > 1000) throw new RuntimeException("level " + v); level = v; sets++; }
+    public static int dim, dims;
+    public int getDim() { return dim; }
+    public void setDim(int d) { dim = d; dims++; }
     public Boolean getIlluminateStatus() { return true; }
 }

@@ -16,6 +16,7 @@ import android.util.Log;
 
 import com.nemesis.evenlight.core.Curve;
 import com.nemesis.evenlight.core.Light;
+import com.nemesis.evenlight.core.Shade;
 import com.nemesis.evenlight.core.Steady;
 
 import java.io.BufferedReader;
@@ -43,6 +44,8 @@ public final class Keeper extends Service {
         int raw = -1, level = -1, least = 1, dimsIn = -1;
         double light = Double.NaN, wanted = Double.NaN, target = Double.NaN;
         boolean held, carAuto;    // carAuto: the owner turned the car's own back on
+        boolean warmOn, themeOn, themeOff, night, camera, phone, ownFilter, cameraKnown = true;   // themeOff: the owner chose a look in the car's settings
+        double warmth = Double.NaN, warmthWanted = Double.NaN; int tint;
         Boolean park, day;
         String trouble;
         Light scale = new Light(null);
@@ -57,10 +60,20 @@ public final class Keeper extends Service {
     private Screen screen;
     private Light light;
     private Steady steady = new Steady();
+    // the warmth (as how cool: 100 untouched), the extra dimming (100: none) and the light or dark look (100 day, 0 night) wait the same way
+    private Steady cool = new Steady(), clear = new Steady(), look = new Steady();
+    private Curve warm = Curve.first(Curve.WARM);
+    private Tint tint;
+    private Cameras cameras;
+    private int[] had = { 0, -1, -1 };        // what the car had, as in "taken" (Restore.was)
+    private int lookSet = -1;
+    private boolean night, ownFilter, cameraKnown = true;
+    private long cameraTry, lookAt;
     private Curve curve = Curve.first(0);
     private int raw = -1, sent = -1, took;
     private long tookAt, tryUntil, lastLog, lastSlow, lastBin, sentAt;
     private double tryLevel;
+    private boolean tryWarm;
     private Boolean park, day;
     private int[] autoKeys, levelKeys;
     private final float[] been = new float[BINS];
@@ -91,6 +104,9 @@ public final class Keeper extends Service {
         super.onCreate();
         running = this;
         new File(getFilesDir(), RELEASED).delete();
+        if (new File(getFilesDir(), TAKEN).exists()) had = Restore.was(line(new File(getFilesDir(), TAKEN)));
+        tint = new Tint(this);
+        cameras = new Cameras(this, new Runnable() { @Override public void run() { cover(); } });
         light = new Light(prefs(this).getString("scale", null));
         String[] b = prefs(this).getString("been", "").split(",");
         if (b.length == BINS) for (int i = 0; i < BINS; i++) try { been[i] = Float.parseFloat(b[i]); } catch (NumberFormatException e) { }
@@ -112,6 +128,7 @@ public final class Keeper extends Service {
     @Override public void onDestroy() {
         running = null; dead = true;
         try { unregisterReceiver(sensor); } catch (RuntimeException e) { }
+        tint.remove();
         thread.quit();
         super.onDestroy();
     }
@@ -121,26 +138,40 @@ public final class Keeper extends Service {
     /** something changed in the app: read it again and go by it now */
     static void changed() {
         final Keeper k = running;
-        if (k != null) k.h.post(new Runnable() { @Override public void run() { k.settings(); k.steady.release(k.wanted()); } });
+        if (k != null) k.h.post(new Runnable() { @Override public void run() { k.settings(); k.steady.release(k.wanted());
+            if (k.raw >= 0) {
+                double l = k.light.of(k.raw);
+                k.cool.release(k.warm.level(l)); k.clear.release(k.clearness(l));
+            }
+        } });
     }
 
     /** shows a level for a moment, while a point is dragged */
-    static void show(final double level) {
+    static void show(double level, boolean warm) { show(level, warm, 1500); }
+
+    static void show(final double level, final boolean warm, final long ms) {
         final Keeper k = running;
         if (k != null) k.h.post(new Runnable() { @Override public void run() {
-            if (!prefs(k).getBoolean("on", false)) return;
-            k.tryLevel = level; k.tryUntil = SystemClock.elapsedRealtime() + 1500;
+            if (!prefs(k).getBoolean(warm ? "warm" : "on", false)) return;
+            k.tryWarm = warm; k.tryLevel = level; k.tryUntil = SystemClock.elapsedRealtime() + ms;
         } });
     }
 
     private void settings() {
         SharedPreferences p = prefs(this);
         curve = curve(this, Math.max(0, Math.min(2, p.getInt("which", 0))));
-        steady.dimMs = Math.max(10, Math.min(300, p.getInt("dim", 60))) * 1000L;
-        steady.brightMs = Math.max(1, Math.min(15, p.getInt("bright", 3))) * 1000L;
-        steady.fade = Steady.FADES[Math.max(0, Math.min(2, p.getInt("fade", 1)))];
+        warm = curve(this, Curve.WARM);
+        pace(p, steady); pace(p, cool); pace(p, clear); pace(p, look);
         fighting = false; took = 0;
         if (!p.getBoolean("on", false)) { autoKeys = read(AUTO_KEYS); levelKeys = read(LEVEL_KEYS); }   // what it is before we begin isn't a change
+    }
+
+    /** the owner's waits and fade */
+    private static Steady pace(SharedPreferences p, Steady s) {
+        s.dimMs = Math.max(10, Math.min(300, p.getInt("dim", 60))) * 1000L;
+        s.brightMs = Math.max(1, Math.min(15, p.getInt("bright", 3))) * 1000L;
+        s.fade = Steady.FADES[Math.max(0, Math.min(2, p.getInt("fade", 1)))];
+        return s;
     }
 
     private double wanted() { return raw < 0 ? Double.NaN : curve.level(light.of(raw)); }
@@ -163,6 +194,7 @@ public final class Keeper extends Service {
             park = Screen.park(); day = screen.day();
             if (raw < 0) { int v = screen.light(); if (v > 0) { raw = v; light.read(v); } else screen.ask(); }
             if (on) on = owner(p);
+            if (now / 10000 != (now - 2000) / 10000) ownFilter = screen.ownFilter();
         }
         boolean supported = screen.supported();
         double l = Double.NaN, want = Double.NaN;
@@ -179,7 +211,7 @@ public final class Keeper extends Service {
         long next = 1000;
         String trouble = null;
         if (!on || !supported) {
-            if (new File(getFilesDir(), TAKEN).exists()) release();
+            if (had[0] != 0) release();
             steady = new Steady(); settings();
             if (!supported) trouble = Screen.error != null ? Screen.error : "This head unit doesn't set its screen by the light sensor";
         } else if (new File(getFilesDir(), RELEASED).exists()) {
@@ -189,17 +221,19 @@ public final class Keeper extends Service {
         } else {
             if (Double.isNaN(steady.out())) steady.begin(beginAt(want));
             double out = steady.tick(now, want, Boolean.TRUE.equals(park));
-            if (now < tryUntil) out = tryLevel;
+            boolean trying = now < tryUntil && !tryWarm;
+            if (trying) out = tryLevel;
             if (!Double.isNaN(out) && take(now)) {
                 int v = Math.max(screen.least(), Math.min(100, (int) Math.round(out)));
                 if (v != sent && screen.level(v)) { sent = v; sentAt = now; }
-                if (now < tryUntil || Math.abs(steady.out() - steady.target()) > 0.5) next = 250;
+                if (trying || Math.abs(steady.out() - steady.target()) > 0.5) next = 250;
             }
             if (fighting) trouble = "Something else keeps setting the screen";
             else if (sent < 0 && Screen.error != null && !Double.isNaN(out)) trouble = Screen.error;
         }
-        log(now, l, want, on);
         State s = new State();
+        if (extras(p, now, l, s)) next = 250;
+        log(now, l, want, on, s);
         s.running = true; s.on = on; s.supported = supported; s.raw = raw; s.light = l; s.wanted = want;
         s.level = on ? sent : -1; s.least = screen.least(); s.target = steady.target(); s.held = steady.held();
         s.dimsIn = on ? steady.dimsIn(now, Boolean.TRUE.equals(park)) : -1;
@@ -214,11 +248,10 @@ public final class Keeper extends Service {
     /** the screen is ours to set: what the car had is kept first. False while it can't be, or something else keeps taking it */
     private boolean take(long now) {
         int m = screen.mode();
-        File f = new File(getFilesDir(), TAKEN);
-        if (m == Screen.HAND && f.exists()) return !fighting;
+        if (m == Screen.HAND && had[0] != 0) return !fighting;
         if (fighting) return false;
-        if (!f.exists() && !write(f, (m == Screen.HAND ? Screen.HAND : Screen.AUTO) + "," + screen.level())) return false;
-        if (f.exists() && !owner(prefs(this))) return false;   // the owner's doing, seen here before the next look at their settings
+        if (had[0] == 0 && !note(m == Screen.HAND ? Screen.HAND : Screen.AUTO, m == Screen.HAND ? screen.level() : -1, had[2])) return false;
+        if (!owner(prefs(this))) return false;   // the owner's doing, seen here before the next look at their settings
         // back on automatic without the owner's switch having moved: ours again, but not over and over
         if (now - tookAt > 60000) took = 0;
         tookAt = now;
@@ -229,12 +262,10 @@ public final class Keeper extends Service {
 
     /** the screen back to the car, as it had it */
     private void release() {
-        File f = new File(getFilesDir(), TAKEN);
-        int[] was = Restore.was(line(f));
         boolean ok = true;
-        if (was[0] == Screen.HAND) ok = screen.level(was[1]);
-        ok &= screen.mode(was[0]);
-        if (ok) f.delete();
+        if (had[0] == Screen.HAND && had[1] > 0) ok = screen.level(had[1]);
+        ok &= screen.mode(had[0]);
+        if (ok) note(0, -1, had[2]);
         sent = -1;
     }
 
@@ -247,8 +278,7 @@ public final class Keeper extends Service {
         boolean each = a[1] >= 0 || a[2] >= 0;
         for (int i = each ? 1 : 0; i < a.length; i++) if (a[i] != a0[i] && a[i] == Screen.AUTO) {
             p.edit().putBoolean("on", false).putBoolean("carAuto", true).commit();
-            File f = new File(getFilesDir(), TAKEN);
-            if (screen.mode(Screen.AUTO)) f.delete();   // we may just have taken it; if this fails, the next step's release does it
+            if (screen.mode(Screen.AUTO)) note(0, -1, had[2]);   // we may just have taken it; if this fails, the next step's release does it
             sent = -1;
             return false;
         }
@@ -260,6 +290,81 @@ public final class Keeper extends Service {
         }
         return true;
     }
+
+    /** what the car had, on storage before anything is changed; the file goes when nothing is ours */
+    private boolean note(int mode, int level, int dim) {
+        File f = new File(getFilesDir(), TAKEN);
+        if (mode == 0 && dim < 0 ? f.exists() && !f.delete() : !write(f, mode + "," + level + "," + dim)) return false;
+        had = new int[] { mode, level, dim };
+        return true;
+    }
+
+    // ---- the tint, and the light or dark look -----------------------------------------------------------
+
+    private double clearness(double l) { return 100 - extra * Shade.dark(l); }
+    private int extra;
+
+    /** true while something fades */
+    private boolean extras(SharedPreferences p, long now, double l, State s) {
+        boolean warmOn = p.getBoolean("warm", false), parked = Boolean.TRUE.equals(park), themeOn = p.getBoolean("theme", false);
+        extra = Math.max(0, Math.min(50, p.getInt("extra", 0)));
+        boolean gone = new File(getFilesDir(), RELEASED).exists(), fading = false;
+        int argb = 0;
+        if (Double.isNaN(l) || gone || !warmOn && extra == 0) {
+            cool = pace(p, new Steady()); clear = pace(p, new Steady());
+        } else {
+            cool.begin(100); clear.begin(100);
+            double c = cool.tick(now, warmOn ? warm.level(l) : 100, parked), d = clear.tick(now, clearness(l), parked);
+            if (Double.isNaN(c)) c = 100;
+            if (Double.isNaN(d)) d = 100;
+            if (now < tryUntil && tryWarm) c = tryLevel;
+            // known to the camera service first: a tint that couldn't make way for the camera isn't shown at all
+            if (now >= cameraTry) { cameraKnown = cameras.known(); cameraTry = cameraKnown ? Long.MAX_VALUE : now + 10000; }
+            if (cameraKnown) {
+                cameras.look();
+                overPhone = p.getBoolean("overPhone", true);
+                cover();
+                argb = Shade.argb(warmOn ? 100 - c : 0, 100 - d);
+                fading = now < tryUntil && tryWarm || Math.abs(cool.out() - cool.target()) > 0.5 || Math.abs(clear.out() - clear.target()) > 0.5;
+            }
+            s.warmth = warmOn && cameraKnown ? 100 - c : Double.NaN;
+            s.camera = cameraKnown && cameras.showing(); s.phone = cameraKnown && cameras.phone();
+        }
+        tint.color(argb);
+        s.tint = tint.shown();
+        if (!Double.isNaN(l)) s.warmthWanted = 100 - warm.level(l);
+        s.warmOn = warmOn; s.themeOn = themeOn; s.themeOff = p.getBoolean("themeOff", false); s.ownFilter = ownFilter; s.cameraKnown = cameraKnown;
+
+        if (!themeOn || gone) {
+            if (had[2] >= 0 && !gone && screen.look(had[2])) note(had[0], had[1], -1);
+            look = pace(p, new Steady()); lookSet = -1;
+        } else if (!Double.isNaN(l)) {
+            if (l <= Light.NIGHT) night = true; else if (l >= Light.DAY || Double.isNaN(look.target())) night = l < Light.DAY && l <= (Light.NIGHT + Light.DAY) / 2.0;
+            look.tick(now, night ? 0 : 100, parked);
+            if (!Double.isNaN(look.target())) look(p, now, look.target() < 50 ? 2 : 1);
+        }
+        s.night = lookSet == 2;
+        return fading;
+    }
+    private volatile boolean overPhone = true;
+
+    private void look(SharedPreferences p, long now, int v) {
+        int is = screen.look();
+        if (is < 0) return;
+        if (had[2] < 0 && !note(had[0], had[1], is)) return;
+        // Changed by somebody else: the owner, in the car's settings, and then theirs stays. Not in the first minute and a half, when the car sets its own again
+        if (lookSet > 0 && is != lookSet && now > 90000 && now - lookAt > 5000) {
+            p.edit().putBoolean("theme", false).putBoolean("themeOff", true).commit();
+            note(had[0], had[1], -1);
+            lookSet = -1;
+            return;
+        }
+        if (is != v && screen.look(v)) lookAt = now;
+        lookSet = v;
+    }
+
+    /** the tint makes way for a camera at once, from whichever thread hears of it */
+    private void cover() { tint.hide(cameras.showing() || !overPhone && cameras.phone()); }
 
     private int[] read(String[] keys) {
         ContentResolver r = getContentResolver();
@@ -281,10 +386,10 @@ public final class Keeper extends Service {
     }
 
     /** light.csv: every change in the reading, at most one a second; about 2 MB kept. Nothing about where or how fast */
-    private void log(long now, double l, double want, boolean on) {
+    private void log(long now, double l, double want, boolean on, State x) {
         if (now - lastLog < 950 || raw < 0) return;
-        String s = String.format(Locale.US, "%d,%.0f,%.0f,%.0f,%d,%s,%s", raw, l, want, steady.target(), on ? sent : -1,
-            day == null ? "" : day ? "day" : "night", park == null ? "" : park ? "P" : "");
+        String s = String.format(Locale.US, "%d,%.0f,%.0f,%.0f,%d,%s,%s,%d,%s,%s", raw, l, want, steady.target(), on ? sent : -1,
+            day == null ? "" : day ? "day" : "night", park == null ? "" : park ? "P" : "", x.tint >>> 24, x.camera ? "camera" : "", x.phone ? "phone" : "");
         if (!s.equals(logged)) {
             logged = s; lastLog = now;
             File f = new File(getFilesDir(), LOG);
@@ -292,7 +397,7 @@ public final class Keeper extends Service {
             try {
                 FileOutputStream o = new FileOutputStream(f, true);
                 try {
-                    if (f.length() == 0) o.write("time,reading,light,wanted,target,set,car says,gear\n".getBytes("UTF-8"));
+                    if (f.length() == 0) o.write("time,reading,light,wanted,target,set,car says,gear,tint,camera,phone\n".getBytes("UTF-8"));
                     o.write((System.currentTimeMillis() / 1000 + "," + s + "\n").getBytes("UTF-8"));
                 } finally { o.close(); }
             } catch (Exception e) { Log.w(TAG, "log", e); }

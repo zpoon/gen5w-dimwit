@@ -16,20 +16,23 @@ import android.view.View;
 
 import com.nemesis.evenlight.core.Curve;
 import com.nemesis.evenlight.core.Light;
+import com.nemesis.evenlight.core.Shade;
 import com.nemesis.evenlight.core.Steady;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The one screen: the curve on the left, dragged with a finger, and what the screen is doing on the right. Drawn at
+ * The screen: Brightness and Warmth, each a curve on the left, dragged with a finger, and what's going on on the right;
+ * and Settings, the waits and the light or dark look. Drawn at
  * 1920 x 720 and scaled to the view's height; extra width (the car's top bar takes height) goes to the graph.
  * Text is 24 px or more and 7:1 or better, targets 72 px or more. Curves are only changed in Park.
  */
 final class Panel extends View {
-    private static final int BG = 0xFF0E1014, INK = 0xFFF4F1EA, SOFT = 0xFFBDBBB4, LINE = 0xFF2C3038, KEY = 0xFF20242C, SUN = 0xFFFFC861, ON_SUN = 0xFF1B1405;
+    private static final int BG = 0xFF0E1014, INK = 0xFFF4F1EA, SOFT = 0xFFBDBBB4, LINE = 0xFF2C3038, KEY = 0xFF20242C, SUN = 0xFFFFC861, EMBER = 0xFFFF9A5C, ON_SUN = 0xFF1B1405;
     private static final float L = 120, T = 128, B = 584;   // the graph
     private static final int[] DIMS = { 10, 20, 30, 45, 60, 90, 120, 180, 300 }, BRIGHTS = { 1, 2, 3, 5, 8, 12, 15 };
+    private static final String[] PAGES = { "Brightness", "Warmth", "Settings" };
     private static final String[] FADES = { "Slow", "Normal", "Fast" };
 
     private interface Tap { void go(); }
@@ -41,11 +44,11 @@ final class Panel extends View {
     private final RectF box = new RectF();
     private final Path line = new Path(), fill = new Path();
     private final SharedPreferences prefs;
-    private Shader sky; private float skyTo;
+    private Shader sky; private float skyTo; private boolean skyWarm;
     private float k = 1, R = 1300, wide = 1920;
 
-    int which, picked = -1;
-    private Curve curve;
+    int page, which, picked = -1;      // which: the brightness curve in use
+    private Curve curve;               // the open page's
     private boolean dragging, moved;
     private float downX, downY;
     private Hit pressed;
@@ -91,6 +94,10 @@ final class Panel extends View {
 
     private float x(double light) { return (float) (L + s.scale.at(light) * (R - L)); }
     private float y(double level) { return (float) (B - level / 100 * (B - T)); }
+    /** a curve's value as it's shown: the warmth curve holds how cool the picture is */
+    private double seen(double v) { return curve.warm ? 100 - v : v; }
+    private float yAt(double light) { return y(seen(curve.level(light))); }
+    private int ink() { return curve.warm ? EMBER : SUN; }
     private double lightAt(float x) { return s.scale.from((x - L) / (R - L)); }
 
     /** Park, or a car that doesn't say */
@@ -106,29 +113,35 @@ final class Panel extends View {
         c.scale(w / wide, k);
         hits.clear();
         if (!parked()) { picked = -1; if (dragging) { dragging = false; save(); } }
-        top(c);
-        graph(c);
-        side(c);
+        tabs(c);
+        if (page == 2) settings(c);
+        else { graph(c); if (page == 0) brightness(c); else warmth(c); }
         c.restore();
     }
 
-    private void top(Canvas c) {
+    private void tabs(Canvas c) {
         float x = L;
         for (int i = 0; i < 3; i++) {
             final int n = i;
-            button(c, Curve.NAMES[i], x, 24, x + 210, 96, i == which, i == which ? null : new Tap() { public void go() {
-                which = n; picked = -1; curve = Keeper.curve(getContext(), n);
-                prefs.edit().putInt("which", n).commit(); Keeper.changed();
-            } });
+            button(c, PAGES[i], x, 24, x + 210, 96, i == page, i == page ? null : new Tap() { public void go() { open(n); } });
             x += 222;
         }
+        if (page == 2) return;
         if (!parked()) { text(c, "Curves can be changed in Park", R, 70, 26, SOFT, Paint.Align.RIGHT, false); return; }
         if (picked >= 0 && curve.points.size() > Curve.FEWEST) button(c, "Remove point", R - 250, 24, R, 96, false, new Tap() { public void go() {
             if (curve.remove(picked)) { picked = -1; save(); }
         } });
-        else if (!curve.toString().equals(Curve.first(which).toString())) button(c, "Reset curve", R - 250, 24, R, 96, false, new Tap() { public void go() {
-            curve = Curve.first(which); picked = -1; save();
+        else if (!curve.toString().equals(Curve.first(slot()).toString())) button(c, "Reset curve", R - 250, 24, R, 96, false, new Tap() { public void go() {
+            curve = Curve.first(slot()); picked = -1; save();
         } });
+    }
+
+    private int slot() { return page == 1 ? Curve.WARM : which; }
+
+    void open(int n) {
+        settle();
+        page = n; picked = -1;
+        curve = Keeper.curve(getContext(), slot());
     }
 
     private void graph(Canvas c) {
@@ -161,29 +174,32 @@ final class Panel extends View {
         line.reset(); fill.reset();
         fill.moveTo(L, B);
         for (int i = 0; i <= 150; i++) {
-            float px = L + (R - L) * i / 150f, py = y(curve.level(lightAt(px)));
+            float px = L + (R - L) * i / 150f, py = yAt(lightAt(px));
             if (i == 0) line.moveTo(px, py); else line.lineTo(px, py);
             fill.lineTo(px, py);
         }
         fill.lineTo(R, B); fill.close();
-        if (sky == null || skyTo != R) {
-            sky = new LinearGradient(L, 0, R, 0, new int[] { 0x553A4A8C, 0x55775A86, 0x55C98A5A, 0x55FFC861 }, new float[] { 0, 0.35f, 0.6f, 1 }, Shader.TileMode.CLAMP);
+        if (sky == null || skyTo != R || skyWarm != curve.warm) {
+            skyWarm = curve.warm;
+            sky = new LinearGradient(L, 0, R, 0, curve.warm ? new int[] { 0x66FF9A5C, 0x55E08A60, 0x33B09080, 0x22A0B4D0 } : new int[] { 0x553A4A8C, 0x55775A86, 0x55C98A5A, 0x55FFC861 }, new float[] { 0, 0.35f, 0.6f, 1 }, Shader.TileMode.CLAMP);
             skyTo = R;
         }
         p.setStyle(Paint.Style.FILL); p.setColor(0xFFFFFFFF); p.setShader(sky);
         c.drawPath(fill, p);
-        p.setShader(null); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(5); p.setStrokeJoin(Paint.Join.ROUND); p.setColor(SUN);
+        p.setShader(null); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(5); p.setStrokeJoin(Paint.Join.ROUND); p.setColor(ink());
         c.drawPath(line, p);
         p.setStyle(Paint.Style.FILL);
 
         // now: a ring where the curve would have the screen for this light, a dot where it is
         if (!Double.isNaN(s.light)) {
-            float nx = x(s.light), wy = y(s.wanted), sy = s.level > 0 ? y(s.level) : wy;
+            double now = curve.warm ? s.warmOn ? s.warmth : Double.NaN : s.level > 0 ? s.level : Double.NaN;
+            boolean is = !Double.isNaN(now);
+            float nx = x(s.light), wy = yAt(s.light), sy = is ? y(now) : wy;
             p.setColor(INK);
             c.drawRect(nx - 1.5f, Math.min(wy, sy), nx + 1.5f, Math.max(wy, sy), p);
             p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(4); c.drawCircle(nx, wy, 12, p);
             p.setStyle(Paint.Style.FILL);
-            if (s.level > 0) {
+            if (is) {
                 c.drawCircle(nx, sy, 13, p);
                 if (Math.abs(wy - sy) > 44) {
                     boolean left = nx > R - 200;
@@ -194,51 +210,117 @@ final class Panel extends View {
         if (!parked()) return;
         for (int i = 0; i < curve.points.size(); i++) {
             double[] q = curve.points.get(i);
-            float px = Math.min(R, x(q[0])), py = y(curve.level(q[0]));
+            float px = Math.min(R, x(q[0])), py = yAt(q[0]);
             p.setColor(BG); c.drawCircle(px, py, i == picked ? 24 : 19, p);
-            p.setColor(SUN); c.drawCircle(px, py, i == picked ? 19 : 14, p);
+            p.setColor(ink()); c.drawCircle(px, py, i == picked ? 19 : 14, p);
             if (i == picked) {
-                String t = Math.round(curve.level(q[0])) + "%";
+                String t = Math.round(seen(curve.level(q[0]))) + "%";
                 float bx = Math.max(L + 50, Math.min(R - 50, px)), by = py - 84 < T - 20 ? py + 36 : py - 84;
-                round(c, bx - 50, by, bx + 50, by + 48, 12, SUN);
+                round(c, bx - 50, by, bx + 50, by + 48, 12, ink());
                 text(c, t, bx, by + 35, 30, ON_SUN, Paint.Align.CENTER, true);
             }
         }
         text(c, note != null && android.os.SystemClock.elapsedRealtime() < noteTo ? note : "Drag a point. Tap the graph to add one. The bars show the light it's been lately.", L, 684, 26, SOFT, Paint.Align.LEFT, false);
     }
 
-    private void side(Canvas c) {
-        final float l = R + 80, r = wide - 60;
-        final boolean on = s.on;
-        // the switch: the whole row
-        text(c, "Steady brightness", l, 71, 30, INK, Paint.Align.LEFT, true);
-        round(c, r - 104, 34, r, 86, 26, on ? SUN : 0xFF4A505C);
-        p.setColor(on ? ON_SUN : INK); c.drawCircle(on ? r - 26 : r - 78, 60, 19, p);
-        hit(l, 24, r, 96, new Tap() { public void go() {
-            prefs.edit().putBoolean("on", !on).putBoolean("carAuto", false).commit(); Keeper.changed();
+    private void toggle(Canvas c, String t, float l, float r, float y, final String key, final boolean on) {
+        text(c, t, l, y + 47, 30, INK, Paint.Align.LEFT, true);
+        round(c, r - 104, y + 10, r, y + 62, 26, on ? SUN : 0xFF4A505C);
+        p.setColor(on ? ON_SUN : INK); c.drawCircle(on ? r - 26 : r - 78, y + 36, 19, p);
+        hit(l, y, r, y + 72, new Tap() { public void go() {
+            SharedPreferences.Editor e = prefs.edit().putBoolean(key, !on);
+            if (key.equals("on")) e.putBoolean("carAuto", false);
+            if (key.equals("theme")) e.putBoolean("themeOff", false);
+            e.commit(); Keeper.changed();
         } });
+    }
 
-        // what the screen is doing
-        float w = text(c, on && s.level > 0 ? String.valueOf(s.level) : on ? "–" : "Off", l, 214, 104, INK, Paint.Align.LEFT, false);
-        if (on && s.level > 0) text(c, "%", l + w + 10, 214, 44, SOFT, Paint.Align.LEFT, false);
-        if (on && s.held) button(c, "Back to curve", r - 230, 140, r, 212, false, new Tap() { public void go() { Keeper.changed(); } });
-        String[] says = says();
-        for (int i = 0; i < says.length; i++) text(c, says[i], l, 262 + i * 36, 26, i == 0 && s.trouble != null && on ? SUN : SOFT, Paint.Align.LEFT, false);
+    private void figure(Canvas c, String v, boolean percent, String[] says, float l, boolean alarm) {
+        float w = text(c, v, l, 214, 104, INK, Paint.Align.LEFT, false);
+        if (percent) text(c, "%", l + w + 10, 214, 44, SOFT, Paint.Align.LEFT, false);
+        for (int i = 0; i < says.length; i++) text(c, says[i], l, 262 + i * 36, 26, i == 0 && alarm ? SUN : SOFT, Paint.Align.LEFT, false);
+    }
 
-        final int dim = prefs.getInt("dim", 60), bright = prefs.getInt("bright", 3), fade = Math.max(0, Math.min(2, prefs.getInt("fade", 1)));
-        step(c, "Wait to dim", dim < 120 ? dim + " s" : dim / 60 + " min", l, r, 322, "dim", DIMS, dim);
-        step(c, "Wait to brighten", bright + " s", l, r, 410, "bright", BRIGHTS, bright);
-        text(c, "Fade", l, 543, 26, INK, Paint.Align.LEFT, false);
-        float x = l + 100, bw = (r - x - 16) / 3;
+    private void brightness(Canvas c) {
+        final float l = R + 80, r = wide - 60;
+        toggle(c, "Steady brightness", l, r, 24, "on", s.on);
+        figure(c, s.on && s.level > 0 ? String.valueOf(s.level) : s.on ? "–" : "Off", s.on && s.level > 0, says(), l, s.trouble != null && s.on);
+        if (s.on && s.held) button(c, "Back to curve", r - 230, 140, r, 212, false, new Tap() { public void go() { Keeper.changed(); } });
+
+        text(c, "Curve", l, 370, 26, SOFT, Paint.Align.LEFT, false);
+        float bw = (r - l - 16) / 3;
         for (int i = 0; i < 3; i++) {
             final int n = i;
-            button(c, FADES[i], x + i * (bw + 8), 498, x + i * (bw + 8) + bw, 570, i == fade, i == fade || !parked() ? null : new Tap() { public void go() { set("fade", n); } });
+            button(c, Curve.NAMES[i], l + i * (bw + 8), 388, l + i * (bw + 8) + bw, 460, i == which, i == which ? null : new Tap() { public void go() {
+                which = n; picked = -1; curve = Keeper.curve(getContext(), n);
+                prefs.edit().putInt("which", n).commit(); Keeper.changed();
+            } });
         }
-        button(c, saving ? "Saving…" : "Save sensor log to USB", l, 620, r, 692, false, saving ? null : new Tap() { public void go() { export(); } });
+        int extra = prefs.getInt("extra", 0);
+        step(c, "Extra dim", extra == 0 ? "Off" : extra + "%", l, r, 512, "extra", Shade.EXTRA, extra);
+        text(c, "Darker than the car goes, only", l, 624, 26, SOFT, Paint.Align.LEFT, false);
+        text(c, "when it's dark outside.", l, 660, 26, SOFT, Paint.Align.LEFT, false);
+    }
+
+    private void warmth(Canvas c) {
+        final float l = R + 80, r = wide - 60;
+        boolean is = s.warmOn && !Double.isNaN(s.warmth);
+        toggle(c, "Night warmth", l, r, 24, "warm", s.warmOn);
+        figure(c, is ? String.valueOf(Math.round(s.warmth)) : s.warmOn ? "–" : "Off", is, warmSays(), l, s.warmOn && !s.cameraKnown);
+        boolean over = prefs.getBoolean("overPhone", true);
+        if (s.warmOn && s.cameraKnown) button(c, "Try it for 30 s", l, 300, r, 372, false, new Tap() { public void go() {
+            Keeper.show(Math.min(40, curve.level(0)), true, 30000);   // at least 60 % warm, to see it in daylight, over CarPlay too
+        } });
+        toggle(c, "Over CarPlay and", l, r, 412, "overPhone", over);
+        text(c, "Android Auto", l, 495, 30, INK, Paint.Align.LEFT, true);
+        text(c, "Always off while a camera shows.", l, 560, 26, SOFT, Paint.Align.LEFT, false);
+        if (s.ownFilter) {
+            text(c, "The car's own Blue Light Filter is", l, 624, 26, SUN, Paint.Align.LEFT, false);
+            text(c, "on too. Turn it off to use this one.", l, 660, 26, SUN, Paint.Align.LEFT, false);
+        }
+    }
+
+    private String[] warmSays() {
+        if (!s.running) return new String[] { "Starting…" };
+        if (!s.warmOn) return new String[] { "Less blue as it gets dark." };
+        if (!s.cameraKnown) return new String[] { "Off: the car doesn't say when", "a camera is showing." };
+        if (Double.isNaN(s.light)) return new String[] { "Waiting for the light sensor" };
+        if (s.camera) return new String[] { "Hidden while the camera shows." };
+        if (s.phone && !prefs.getBoolean("overPhone", true)) return new String[] { "Hidden over your phone's screen." };
+        if (s.warmth < 1) return new String[] { "Untouched until it gets dark." };
+        return new String[] { "Less blue, for the dark." };
+    }
+
+    /** the waits, the light or dark look and the log: a list */
+    private void settings(Canvas c) {
+        final float l = L, r = wide - 60, x = r - 480;
+        final int dim = prefs.getInt("dim", 60), bright = prefs.getInt("bright", 3), fade = Math.max(0, Math.min(2, prefs.getInt("fade", 1)));
+        String[][] rows = {
+            { "Steady day and night look", s.themeOff ? "Off: you picked a look in the car's settings." : "The light or dark look, on CarPlay and Android Auto too, doesn't flip under a bridge." },
+            { "Wait to dim", "How long it has to stay dark first." },
+            { "Wait to brighten", "Short, so the screen can be read again soon." },
+            { "Fade", "How fast it gets darker or warmer." },
+            { "Sensor log", note != null && android.os.SystemClock.elapsedRealtime() < noteTo ? note + "." : "Light and brightness over time. Nothing about where you've been." },
+        };
+        for (int i = 0; i < rows.length; i++) {
+            float y = 120 + i * 118;
+            if (i == 0) toggle(c, rows[i][0], l, r, y, "theme", s.themeOn);
+            else text(c, rows[i][0], l, y + 47, 30, INK, Paint.Align.LEFT, true);
+            text(c, rows[i][1], l, y + 88, 26, SOFT, Paint.Align.LEFT, false);
+            if (i > 0) { p.setColor(LINE); c.drawRect(l, y - 7, r, y - 5, p); }
+        }
+        step(c, null, dim < 120 ? dim + " s" : dim / 60 + " min", l, r, 252, "dim", DIMS, dim);
+        step(c, null, bright + " s", l, r, 370, "bright", BRIGHTS, bright);
+        float bw = (r - x - 16) / 3;
+        for (int i = 0; i < 3; i++) {
+            final int n = i;
+            button(c, FADES[i], x + i * (bw + 8), 488, x + i * (bw + 8) + bw, 560, i == fade, i == fade || !parked() ? null : new Tap() { public void go() { set("fade", n); } });
+        }
+        button(c, saving ? "Saving…" : "Save to USB", r - 260, 606, r, 678, false, saving ? null : new Tap() { public void go() { export(); } });
     }
 
     private void step(Canvas c, String t, String v, float l, float r, float y, final String key, final int[] of, int now) {
-        text(c, t, l, y + 45, 26, INK, Paint.Align.LEFT, false);
+        if (t != null) text(c, t, l, y + 45, 26, INK, Paint.Align.LEFT, false);
         int at = 0;
         for (int i = 0; i < of.length; i++) if (of[i] <= now) at = i;
         final int i = at;
@@ -272,24 +354,24 @@ final class Panel extends View {
             case MotionEvent.ACTION_DOWN: {
                 downX = ex; downY = ey; moved = false; pressed = null;
                 for (Hit h : hits) if (ex >= h.l && ex <= h.r && ey >= h.t && ey <= h.b) pressed = h;
-                if (pressed != null || !parked()) break;
+                if (pressed != null || !parked() || page == 2) break;
                 // the nearest point within a fingertip; the picked one first when two are close
                 double best = 62;
                 int at = -1;
                 for (int i = 0; i < curve.points.size(); i++) {
                     double[] q = curve.points.get(i);
-                    double d = Math.hypot(Math.min(R, x(q[0])) - ex, y(curve.level(q[0])) - ey) - (i == picked ? 14 : 0);
+                    double d = Math.hypot(Math.min(R, x(q[0])) - ex, yAt(q[0]) - ey) - (i == picked ? 14 : 0);
                     if (d < best) { best = d; at = i; }
                 }
-                if (at >= 0) { picked = at; dragging = true; offX = Math.min(R, x(curve.points.get(at)[0])) - ex; offY = y(curve.level(curve.points.get(at)[0])) - ey; }
+                if (at >= 0) { picked = at; dragging = true; offX = Math.min(R, x(curve.points.get(at)[0])) - ex; offY = yAt(curve.points.get(at)[0]) - ey; }
                 break;
             }
             case MotionEvent.ACTION_MOVE:
                 if (Math.hypot(ex - downX, ey - downY) > 10) moved = true;
                 if (dragging && moved) {
                     // without this a finger's own width would throw the point down as it's taken hold of
-                    curve.move(picked, lightAt(Math.max(L, Math.min(R, ex + offX))), (B - (ey + offY)) / (B - T) * 100);
-                    Keeper.show(curve.level(curve.points.get(picked)[0]));
+                    curve.move(picked, lightAt(Math.max(L, Math.min(R, ex + offX))), seen((B - (ey + offY)) / (B - T) * 100));
+                    Keeper.show(curve.level(curve.points.get(picked)[0]), curve.warm);
                 }
                 if (pressed != null && !in(pressed, ex, ey)) pressed = null;
                 break;
@@ -300,7 +382,7 @@ final class Panel extends View {
                 } else if (dragging) {
                     dragging = false;
                     if (moved) save();
-                } else if (!moved && parked() && ex >= L && ex <= R && ey >= T - 20 && ey <= B + 10) {
+                } else if (!moved && parked() && page != 2 && ex >= L && ex <= R && ey >= T - 20 && ey <= B + 10) {
                     if (picked >= 0) picked = -1;       // a tap beside it lets go of it first
                     else {
                         int i = curve.add(lightAt(ex));
@@ -325,7 +407,7 @@ final class Panel extends View {
 
     private void set(String key, int v) { prefs.edit().putInt(key, v).commit(); Keeper.changed(); }
 
-    private void save() { prefs.edit().putString("curve" + which, curve.toString()).commit(); Keeper.changed(); }
+    private void save() { prefs.edit().putString("curve" + slot(), curve.toString()).commit(); Keeper.changed(); }
 
     private void say(String t) { note = t; noteTo = android.os.SystemClock.elapsedRealtime() + 6000; }
 

@@ -7,6 +7,8 @@ public class Handler {
     public Handler(Looper l) { }
     public boolean post(Runnable r) { return postDelayed(r, 0); }
     public boolean postDelayed(Runnable r, long d) { Job j = new Job(); j.at = SystemClock.now + d; j.r = r; jobs.add(j); return true; }
+    public boolean postAtFrontOfQueue(Runnable r) { r.run(); return true; }
+    public void removeCallbacks(Runnable r) { for (Iterator<Job> i = jobs.iterator(); i.hasNext();) if (i.next().r == r) i.remove(); }
     public static void run(long ms) {
         long end = SystemClock.now + ms;
         while (true) {

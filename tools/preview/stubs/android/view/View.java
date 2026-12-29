@@ -1,5 +1,9 @@
 package android.view;
 public class View {
+    public static final int VISIBLE = 0, GONE = 8;
+    public int visibility = VISIBLE, background;
+    public void setVisibility(int v) { visibility = v; }
+    public void setBackgroundColor(int c) { background = c; }
     public static final int LAYER_TYPE_NONE = 0, LAYER_TYPE_SOFTWARE = 1;
     private final android.content.Context ctx;
     public int width = 1920, height = 720;

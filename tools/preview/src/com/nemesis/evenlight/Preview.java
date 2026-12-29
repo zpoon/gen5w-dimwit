@@ -21,6 +21,7 @@ public class Preview {
         Keeper.State s = new Keeper.State();
         s.running = s.on = true; s.light = light; s.level = level; s.target = target; s.dimsIn = dims; s.park = true;
         s.scale = new Light("3,1023"); s.wanted = v.shown().level(light);
+        s.warmOn = s.themeOn = true; s.warmth = 100 - Curve.first(Curve.WARM).level(light);
         for (int i = 0; i < s.been.length; i++) s.been[i] = (float) (60 * Math.exp(-Math.pow((i - 38) / 5.0, 2)) + 22 * Math.exp(-Math.pow((i - 9) / 3.0, 2)));
         return s;
     }
@@ -73,9 +74,29 @@ public class Preview {
         tap(1180, 500); check(v.shown().points.size() == 6 && v.picked == 4, "a tap on the graph adds a point"); shot("14-added");
         tap(1200, 60); check(v.shown().points.size() == 5, "Remove point takes it away"); shot("15-changed");
         tap(1200, 60); check(v.shown().toString().equals(was), "Reset curve brings the first one back"); shot("1-day");
-        tap(440, 60); check(v.which == 1 && v.shown().toString().equals(Curve.first(1).toString()), "another curve"); shot("16-brighter");
-        tap(1824, 358); check(Keeper.prefs(v.getContext()).getInt("dim", 0) == 90, "longer before dimming");
-        tap(1700, 60); check(Keeper.prefs(v.getContext()).getBoolean("on", true) == false, "the switch");
+        tap(1620, 424); check(v.which == 1 && v.shown().toString().equals(Curve.first(1).toString()), "another curve"); shot("16-brighter");
+        android.content.SharedPreferences p = Keeper.prefs(v.getContext());
+        tap(1824, 548); check(p.getInt("extra", 0) == 10, "extra dim"); shot("17-extra-dim");
+        tap(1700, 60); check(!p.getBoolean("on", true), "the switch");
+
+        tap(440, 60); check(v.page == 1, "Warmth"); Keeper.state = state(2, 32, 32, -1); shot("20-warmth-night");
+        was = v.shown().toString();
+        drag(120, 128 + 456 * 0.4f, 120, 128 + 456 * 0.2f); shot("21-warmer");
+        check(Math.abs(v.shown().points.get(0)[1] - 20) < 1, "dragged up is warmer"); tap(1200, 60);
+        check(v.shown().points.size() == 2, "Remove point"); shot("22-two-points"); tap(900, 500); tap(1200, 60); check(v.shown().toString().equals(was), "Reset curve"); shot("20-warmth-night");
+        Keeper.state = state(600, 97, 97, -1); shot("23-warmth-day");
+        s = state(2, 32, 32, -1); s.camera = true; s.ownFilter = true; Keeper.state = s; shot("24-camera");
+        s = state(2, 32, 32, -1); s.warmth = Double.NaN; s.cameraKnown = false; Keeper.state = s; shot("25-no-camera-service");
+        s = state(2, 32, 32, -1); s.warmOn = false; s.warmth = Double.NaN; Keeper.state = s; shot("26-warmth-off");
+        tap(1700, 448); check(!p.getBoolean("overPhone", true), "not over CarPlay"); s = state(2, 32, 32, -1); s.phone = true; Keeper.state = s; shot("27-over-the-phone"); tap(1700, 448);
+
+        tap(660, 60); check(v.page == 2, "Settings"); shot("30-settings");
+        s = state(600, 97, 97, -1); s.themeOn = false; s.themeOff = true; Keeper.state = s; shot("31-look-picked");
+        tap(1000, 160); check(p.getBoolean("theme", false), "steady look");
+        tap(1824, 288); check(p.getInt("dim", 0) == 90, "longer before dimming");
+        tap(1450, 524); check(p.getInt("fade", 1) == 0, "slower fade"); shot("32-settings");
+        v.height = 625; shot("33-with-top-bar"); v.height = 720;
+        tap(200, 60); check(v.page == 0 && !v.shown().warm, "and back to Brightness");
         System.out.println(bad == 0 ? "screens ok" : bad + " FAILED");
         System.exit(bad == 0 ? 0 : 1);
     }

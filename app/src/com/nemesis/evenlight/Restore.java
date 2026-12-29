@@ -11,7 +11,7 @@ import java.io.FileReader;
  * Gives the screen back to the car without the app: run by app_process from the packages' scripts as the app is
  * removed or turned off (package/scripts/preun.sh, evenlight/svc/guard.sh).
  *   CLASSPATH=<apk> app_process /system/bin com.nemesis.evenlight.Restore <the app's files folder>
- * Reads "taken" (what the car had: mode, level), sets it back, and writes "released" so a last tick of the app doesn't
+ * Reads "taken" (what the car had: mode, level, light or dark look), sets it back, and writes "released" so a last tick of the app doesn't
  * take the screen again. No "taken": nothing was changed, nothing is done.
  */
 public final class Restore {
@@ -30,21 +30,25 @@ public final class Restore {
             Object v = Class.forName("com.hkmc.setup.IVideoSetupService$Stub").getMethod("asInterface", IBinder.class).invoke(null, b);
             Class<?> k = Class.forName("com.hkmc.setup.IVideoSetupService");
             int[] was = was(l);
-            if (was[0] == Screen.HAND && was[1] > 0) k.getMethod("setManualBrightness", int.class).invoke(v, was[1] * 10);
-            k.getMethod("setNewBrightnessSettingOption", int.class).invoke(v, was[0]);
+            if (was[0] == Screen.HAND) k.getMethod("setManualBrightness", int.class).invoke(v, was[1] * 10);
+            if (was[0] != 0) k.getMethod("setNewBrightnessSettingOption", int.class).invoke(v, was[0]);
+            if (was[2] >= 0) k.getMethod("setDim", int.class).invoke(v, was[2]);
             taken.delete();
-            said = was[0] == Screen.HAND ? "the screen is back at its own level" : "the car sets the screen again";
+            said = "the screen is the car's again";
         } catch (Throwable t) { said = "couldn't put the screen back: " + Screen.root(t) + ". Turn \"Brightness Auto-Adjusts\" on in the car's display settings"; }
         System.out.println(said);
     }
 
-    /** "mode,level"; anything else is the car's own automatic */
+    /** "mode,level,look" as noted before we changed it; mode 0 and look -1: not ours. Not readable: the car's own automatic, both */
     static int[] was(String s) {
         try {
             String[] x = s.trim().split(",");
-            int m = Integer.parseInt(x[0]), l = Integer.parseInt(x[1]);
-            if (m == Screen.HAND && l >= 1 && l <= 100) return new int[] { m, l };
+            int m = Integer.parseInt(x[0]), l = Integer.parseInt(x[1]), d = Integer.parseInt(x[2]);
+            if (m == 0 && d >= 0 && d <= 3) return new int[] { 0, -1, d };
+            if (d < 0 || d > 3) d = -1;
+            if (m == Screen.HAND && l >= 1 && l <= 100) return new int[] { m, l, d };
+            if (m == Screen.AUTO) return new int[] { m, -1, d };
         } catch (RuntimeException e) { }
-        return new int[] { Screen.AUTO, -1 };
+        return new int[] { Screen.AUTO, -1, 0 };
     }
 }

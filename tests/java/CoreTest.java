@@ -48,7 +48,7 @@ public class CoreTest {
         Random r = new Random(4);
         boolean up = true, through = true, order = true;
         for (int n = 0; n < 3000; n++) {
-            Curve c = Curve.first(r.nextInt(3));
+            Curve c = Curve.first(r.nextInt(4));
             for (int k = 0; k < 40; k++) {
                 int i = r.nextInt(c.points.size());
                 switch (r.nextInt(4)) {
@@ -58,11 +58,11 @@ public class CoreTest {
                 }
             }
             double was = 0;
-            for (double x = 0; x < 11; x += 0.05) { double v = c.level(Math.exp(x) - 1); if (v < was - 1e-9 || v < 1 || v > 100) up = false; was = v; }
-            for (double[] p : c.points) if (Math.abs(c.level(p[0]) - (p[0] >= Light.DAY ? Math.max(p[1], Curve.DAY_FLOOR) : p[1])) > 1e-6) through = false;
+            for (double x = 0; x < 11; x += 0.05) { double v = c.level(Math.exp(x) - 1); if (v < was - 1e-9 || v < (c.warm ? 0 : 1) || v > 100) up = false; was = v; }
+            for (double[] p : c.points) if (Math.abs(c.level(p[0]) - (!c.warm && p[0] >= Light.DAY ? Math.max(p[1], Curve.DAY_FLOOR) : p[1])) > 1e-6) through = false;
             for (int i = 1; i < c.points.size(); i++) if (c.points.get(i)[0] <= c.points.get(i - 1)[0] || c.points.get(i)[1] < c.points.get(i - 1)[1]) order = false;
             if (c.points.size() < 2 || c.points.size() > 8) order = false;
-            Curve back = Curve.parse(c.toString(), null);
+            Curve back = Curve.parse(c.toString(), null, c.warm);
             if (back == null || back.points.size() != c.points.size()) { check(false, "curve: saved and read back: " + c); return; }
         }
         check(up, "curve: 3000 curves dragged about: never darker with more light, always 1 to 100");
@@ -134,8 +134,28 @@ public class CoreTest {
         check(w.s.dimsIn(w.t, false) > 0 && new Steady().dimsIn(0, false) == -1, "and nothing before it knows");
     }
 
+    /** what a pixel becomes under the tint */
+    static double under(int argb, int shift, double in) { double a = (argb >>> 24) / 255.0; return in * (1 - a) + (argb >> shift & 255) * a; }
+
+    static void shade() {
+        check(Shade.argb(0, 0) == 0, "tint: none, nothing drawn");
+        boolean ok = true; double was = 256;
+        for (int w = 0; w <= 100; w += 5) for (int d = 0; d <= 50; d += 10) {
+            int c = Shade.argb(w, d);
+            double r = under(c, 16, 255), g = under(c, 8, 255), b = under(c, 0, 255);
+            if (r < g - 1.5 || g < b - 1.5 || b < 255 * 0.5 * (1 - d / 100.0) - 2 || under(c, 16, 0) > 70 || (c >>> 24) > 192) ok = false;
+        }
+        for (int w = 0; w <= 100; w += 5) { double b = under(Shade.argb(w, 0), 0, 255); if (b > was + 0.6) ok = false; was = b; }
+        check(ok, "tint: red over green over blue, blue less the warmer, never more than three quarters of the light gone");
+        int full = Shade.argb(100, 0);
+        check(Math.abs(under(full, 0, 255) - 127.5) < 2, "tint: half the blue left at full warmth (white is " + Math.round(under(full, 16, 255)) + "," + Math.round(under(full, 8, 255)) + "," + Math.round(under(full, 0, 255)) + ")");
+        int dim = Shade.argb(0, 50);
+        check((dim & 0xFFFFFF) == 0 && Math.abs((dim >>> 24) - 128) < 2, "tint: extra dimming is plain black");
+        check(Shade.dark(0) == 1 && Shade.dark(2) == 1 && Shade.dark(12) < 1e-9 && Shade.dark(5) > 0.3 && Shade.dark(46) == 0, "extra dimming only in the dark");
+    }
+
     public static void main(String[] a) {
-        light(); curve(); drives();
+        light(); curve(); shade(); drives();
         System.out.println(bad == 0 ? "all passed" : bad + " FAILED");
         System.exit(bad == 0 ? 0 : 1);
     }

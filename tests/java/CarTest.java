@@ -4,6 +4,11 @@ import android.content.Context;
 import android.content.Intent;
 import android.os.Handler;
 import android.provider.Settings;
+import android.content.ComponentName;
+import android.view.ExtendedWindowManager;
+import android.view.WindowManager;
+import com.hkmc.pgs.AvmStatus;
+import com.hkmc.pgs.PgsManager;
 import com.hkmc.cluster.ClusterManager;
 import com.hkmc.setup.VideoSetupManager;
 import java.io.File;
@@ -19,6 +24,65 @@ public class CarTest {
     static void start() { k = new Keeper(); k.onCreate(); Handler.run(100); }
     static void stop() { k.onDestroy(); }
 
+    static void set(String key, Object v) {
+        android.content.SharedPreferences.Editor e = Keeper.prefs(new Context()).edit();
+        if (v instanceof Boolean) e.putBoolean(key, (Boolean) v); else e.putInt(key, (Integer) v);
+        e.commit(); Keeper.changed(); Handler.run(1100);
+    }
+    static int over() { return WindowManager.over(); }
+    static ComponentName w(String c) { return new ComponentName("x", c); }
+
+    /** the tint and the light or dark look, with brightness off: each works by itself */
+    static void extras() {
+        sensor(1000, 70); stop(); PgsManager.down = true; start(); set("warm", true);
+        int n = VideoSetupManager.sets, m = VideoSetupManager.mode;
+        sensor(257, 120);
+        check(over() == 0 && !Keeper.state.cameraKnown, "no camera service: no tint at all");
+        PgsManager.down = false; Handler.run(15000);
+        int night = over();
+        check(night != 0 && WindowManager.lastType == 2049 && (WindowManager.lastFlags & 0x18) == 0x18, "camera service there: warm at night, on the top layer, touches go through");
+        check(VideoSetupManager.sets == n && VideoSetupManager.mode == m && !f("taken").exists(), "the car's own settings aren't touched for it");
+        PgsManager.listener.onRearViewStatusChanged(true);
+        check(over() == 0, "rear camera: gone the same instant");
+        Handler.run(5000); check(over() == 0 && Keeper.state.camera, "and stays gone");
+        PgsManager.listener.onRearViewStatusChanged(false); Handler.run(500);
+        check(over() == 0, "not back at once"); Handler.run(2000); check(over() == night, "back after a second");
+        PgsManager.reverse = true; Handler.run(1100); check(over() == 0, "reverse gear alone hides it too"); PgsManager.reverse = false; Handler.run(3000);
+        PgsManager.listener.onAvmStatus(new AvmStatus(3)); check(over() == 0, "surround view"); PgsManager.listener.onAvmStatus(new AvmStatus(1)); Handler.run(3000); check(over() == night, "surround view off");
+        PgsManager.listener.onDRVMStatusChanged(true); check(over() == 0, "rear view while driving"); PgsManager.listener.onDRVMStatusChanged(false); Handler.run(3000);
+        ExtendedWindowManager.listener.notifyWindowVisibility(w("com.daudio.app.dvrs.ui.DvrsActivity"), true); check(over() == 0, "the drive recorder's screen"); ExtendedWindowManager.listener.notifyWindowVisibility(w("com.daudio.app.dvrs.ui.DvrsActivity"), false); Handler.run(3000);
+        ExtendedWindowManager.listener.notifyWindowVisibility(w("com.daudio.app.dipo.ui.DipoActivity"), true); Handler.run(3000);
+        check(over() == night && Keeper.state.phone, "over CarPlay: stays");
+        set("overPhone", false); check(over() == 0, "not over CarPlay, when that's switched off");
+        ExtendedWindowManager.listener.notifyWindowVisibility(w("com.daudio.app.dipo.ui.DipoActivity"), false); Handler.run(3000); check(over() == night, "back on the car's own screens");
+        set("overPhone", true);
+        for (int i = 0; i < 10; i++) { sensor(300, 1); sensor(257, 5); }
+        check(over() == night, "street lamps: it stays warm");
+        sensor(1000, 12); check(over() == 0, "daylight: gone");
+        for (int i = 0; i < 10; i++) { sensor(257, 5); sensor(1000, 8); }
+        check(over() == 0, "bridges: nothing");
+        Keeper.show(40, true, 30000); Handler.run(5000); check(over() != 0, "tried in daylight: shown"); Handler.run(32000); check(over() == 0, "and gone after 30 s");
+        set("warm", false); set("extra", 40); sensor(257, 120);
+        check((over() >>> 24) > 95 && (over() & 0xFFFFFF) == 0, "extra dimming by itself: plain dark");
+        set("extra", 0); check(over() == 0, "off: gone");
+
+        VideoSetupManager.dim = 0; int d = VideoSetupManager.dims; sensor(1000, 70);
+        set("theme", true); Handler.run(8000);
+        check(VideoSetupManager.dim == 1 && "0,-1,0".equals(Keeper.line(f("taken"))), "steady look: day, and what the car had is kept");
+        d = VideoSetupManager.dims; for (int i = 0; i < 10; i++) { sensor(257, 5); sensor(1000, 8); }
+        check(VideoSetupManager.dims == d, "ten bridges: the look doesn't flip");
+        sensor(257, 70); check(VideoSetupManager.dim == 2 && VideoSetupManager.dims == d + 1, "night: dark once");
+        on(true); Handler.run(5000); check(Keeper.line(f("taken")).equals("1,-1,0") || Keeper.line(f("taken")).startsWith("2,"), "brightness taken as well: both noted: " + Keeper.line(f("taken")));
+        on(false); Handler.run(3000); check("0,-1,0".equals(Keeper.line(f("taken"))) && VideoSetupManager.dim == 2, "brightness given back, the look still ours");
+        set("theme", false); check(VideoSetupManager.dim == 0 && !f("taken").exists(), "steady look off: automatic again");
+        set("theme", true); Handler.run(8000); android.os.SystemClock.now += 100000; Handler.run(3000);
+        VideoSetupManager.dim = 1; Handler.run(3000);
+        check(VideoSetupManager.dim == 1 && !Keeper.state.themeOn && Keeper.state.themeOff && !f("taken").exists(), "the owner picks a look in the car's settings: theirs stays, ours goes off");
+        set("warm", true); sensor(257, 90); check(over() != 0, "warm again"); stop(); Handler.run(100); check(over() == 0, "stopped: no tint left behind");
+        int[] a = Restore.was("0,-1,0"), b = Restore.was("2,37,-1"), c = Restore.was("rubbish"), e = Restore.was("1,-1,3");
+        check(a[0] == 0 && a[2] == 0 && b[0] == 2 && b[1] == 37 && b[2] == -1 && c[0] == 1 && c[2] == 0 && e[0] == 1 && e[2] == 3, "Restore reads what was noted");
+    }
+
     public static void main(String[] a) {
         File[] old = new Context().getFilesDir().listFiles();
         if (old != null) for (File x : old) x.delete();
@@ -32,7 +96,7 @@ public class CarTest {
         check(VideoSetupManager.mode == 1 && VideoSetupManager.sets == 0 && ClusterManager.asked > 0, "on, but no reading from the sensor yet: not touched");
         sensor(1000, 10);
         int day = VideoSetupManager.level;
-        check(VideoSetupManager.mode == 2 && day > 900 && "1,60".equals(Keeper.line(f("taken"))), "a reading: the screen is ours, and what the car had is kept");
+        check(VideoSetupManager.mode == 2 && day > 900 && "1,-1,-1".equals(Keeper.line(f("taken"))), "a reading: the screen is ours, and what the car had is kept");
         int n = VideoSetupManager.sets;
         for (int i = 0; i < 20; i++) { sensor(262, 6); sensor(1000, 8); }
         check(VideoSetupManager.level == day && VideoSetupManager.sets == n, "20 bridges: not one command");
@@ -89,6 +153,9 @@ public class CarTest {
         check(VideoSetupManager.level == 300, "a black curve: still 30 % in daylight");
         String head = Keeper.line(f(Keeper.LOG));
         check(head != null && head.startsWith("time,reading,light"), "the sensor log is written");
+        on(false); Handler.run(2000);
+        Keeper.prefs(new Context()).edit().putInt("fade", 1).putInt("dim", 60).commit();
+        extras();
         System.out.println(bad == 0 ? "all passed" : bad + " FAILED");
         System.exit(bad == 0 ? 0 : 1);
     }

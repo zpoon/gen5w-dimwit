@@ -6,11 +6,17 @@ import java.util.List;
 /**
  * How bright the screen should be for each amount of light: 2 to 8 points, a smooth line through them that never goes
  * down as it gets lighter, so more light can't mean a darker screen. Levels are the car's own 1 to 100.
+ *
+ * The warmth curve is the same thing for how cool the picture is (100: untouched), so it can only get warmer as it darkens.
  */
 public final class Curve {
     public static final int FEWEST = 2, MOST = 8;
     /** in daylight (the car's own rule) never under this: a black screen in the sun couldn't be put right on the screen */
     public static final int DAY_FLOOR = 30;
+
+    public static final int WARM = 3;
+    public final boolean warm;
+    public Curve(boolean warm) { this.warm = warm; }
 
     public final List<double[]> points = new ArrayList<double[]>();   // {light, level}, darkest first
 
@@ -19,19 +25,22 @@ public final class Curve {
         "0:30 5:34 46:62 250:85 1000:100",
         "0:42 5:48 46:75 250:95 1000:100",
         "0:18 5:22 46:48 250:72 1000:92",
+        "0:40 5:55 46:100",
     };
 
-    public static Curve first(int i) { return parse(FIRST[i], null); }
+    public static Curve first(int i) { return parse(FIRST[i], null, i == WARM); }
 
     /** what was saved; anything that isn't a curve gives the other one */
-    public static Curve parse(String s, Curve other) {
-        Curve c = new Curve();
+    public static Curve parse(String s, Curve other) { return parse(s, other, other != null && other.warm); }
+
+    public static Curve parse(String s, Curve other, boolean warm) {
+        Curve c = new Curve(warm);
         try {
             double at = -1, up = 0;
             for (String p : s.trim().split(" ")) {
                 String[] x = p.split(":");
                 double l = Double.parseDouble(x[0]), v = Double.parseDouble(x[1]);
-                if (!(l > at) || !(v >= up) || !(v >= 1 && v <= 100) || l > 65535) return other;
+                if (!(l > at) || !(v >= up) || !(v >= c.least() && v <= 100) || l > 65535) return other;
                 c.points.add(new double[] { l, v });
                 at = l; up = v;
             }
@@ -44,6 +53,8 @@ public final class Curve {
         for (double[] p : points) b.append(b.length() > 0 ? " " : "").append(Math.round(p[0] * 10) / 10.0).append(':').append(Math.round(p[1] * 10) / 10.0);
         return b.toString();
     }
+
+    private int least() { return warm ? 0 : 1; }
 
     private static double x(double l) { return Math.log(1 + Math.max(0, l)); }
 
@@ -65,8 +76,8 @@ public final class Curve {
             double t = (at - x0) / h, t2 = t * t, t3 = t2 * t;
             v = (2 * t3 - 3 * t2 + 1) * y0 + (t3 - 2 * t2 + t) * h * m0 + (-2 * t3 + 3 * t2) * y1 + (t3 - t2) * h * m1;
         }
-        if (l >= Light.DAY) v = Math.max(v, DAY_FLOOR);
-        return Math.max(1, Math.min(100, v));
+        if (!warm && l >= Light.DAY) v = Math.max(v, DAY_FLOOR);
+        return Math.max(least(), Math.min(100, v));
     }
 
     private double part(int i) { return (points.get(i + 1)[1] - points.get(i)[1]) / (x(points.get(i + 1)[0]) - x(points.get(i)[0])); }
@@ -86,7 +97,7 @@ public final class Curve {
     public void move(int i, double l, double level) {
         double lo = i == 0 ? 0 : x(points.get(i - 1)[0]) + 0.1, hi = i == points.size() - 1 ? x(65535) : x(points.get(i + 1)[0]) - 0.1;
         double at = Math.max(lo, Math.min(hi, x(l)));
-        double below = i == 0 ? 1 : points.get(i - 1)[1], above = i == points.size() - 1 ? 100 : points.get(i + 1)[1];
+        double below = i == 0 ? least() : points.get(i - 1)[1], above = i == points.size() - 1 ? 100 : points.get(i + 1)[1];
         points.get(i)[0] = Math.exp(at) - 1;
         points.get(i)[1] = Math.max(below, Math.min(above, level));
     }
@@ -101,7 +112,7 @@ public final class Curve {
             if (x(p[0]) < at) i++;
         }
         // on the line as drawn, daylight's floor left out, so its neighbours keep their order
-        double below = i == 0 ? 1 : points.get(i - 1)[1], above = i == points.size() ? 100 : points.get(i)[1];
+        double below = i == 0 ? least() : points.get(i - 1)[1], above = i == points.size() ? 100 : points.get(i)[1];
         points.add(i, new double[] { l, Math.max(below, Math.min(above, level(l))) });
         return i;
     }
