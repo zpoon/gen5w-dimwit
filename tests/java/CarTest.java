@@ -86,13 +86,13 @@ public class CarTest {
         check(VideoSetupManager.dims == m, "ten bridges: it stays in day");
         VideoSetupManager.bright = false; Handler.run(20000); check(Keeper.state.dimsIn > 0, "says when it will be night (" + Keeper.state.dimsIn + " s)");
         int k = 0, last = 0; boolean smooth = true, under = false;
-        for (int i = 0; i < 700 && VideoSetupManager.dim == 1; i++) { Handler.run(100); int a = over() >>> 24; if (Math.abs(a - last) > 8 && VideoSetupManager.dim == 1) smooth = false; if (a > 0) k++; last = a; }
-        check(VideoSetupManager.dim == 2 && smooth && k > 50 && k < 75 && last > 140, "darkens smoothly over about 6 s, then the car switches under it (" + k / 10.0 + " s)");
-        Handler.run(2500); check(over() == 0, "and the veil lifts");
+        for (int i = 0; i < 700 && VideoSetupManager.dim == 1; i++) { Handler.run(100); int a = over() >>> 24; if (Math.abs(a - last) > 8 && VideoSetupManager.dim == 1) smooth = false; if (a > 0) k++; if (VideoSetupManager.dim == 1) last = a; }
+        check(VideoSetupManager.dim == 2 && smooth && k > 50 && k < 75 && last > 165 && last < 190, "darkens smoothly over about 6 s, then the car switches under it (" + k / 10.0 + " s)");
+        check((over() >>> 24) <= 1, "and the veil is gone with it, not lifted slowly: no black moment"); int late = 0; for (int i = 0; i < 25; i++) { Handler.run(100); late = Math.max(late, over() >>> 24); } check(late <= 1 && over() == 0, "nothing after it");
         Handler.run(1000); check(VideoSetupManager.dim == 2 && Keeper.state.night && VideoSetupManager.dims == m + 1, "really dark: night, once");
         VideoSetupManager.bright = true; Handler.run(1000); VideoSetupManager.bright = false; Handler.run(5000); check(VideoSetupManager.dim == 2, "a lamp: still night");
         check(press().equals("Dark road on") && VideoSetupManager.dim == 2 && over() != 0, "dark road: night and the tint"); press(); check(over() == 0, "and off");
-        VideoSetupManager.bright = true; int early = 0; for (int i = 0; i < 800 && VideoSetupManager.dim == 2; i++) { Handler.run(10); if ((over() >>> 24) > 100) early += 10; } check(VideoSetupManager.dim == 1 && VideoSetupManager.under > 180, "day again within seconds, the veil on the screen before the car switches (" + VideoSetupManager.under + ")"); check(early >= 50 && early <= 200, "and only just before (" + early + " ms)");
+        VideoSetupManager.bright = true; int early = 0; for (int i = 0; i < 800 && VideoSetupManager.dim == 2; i++) { Handler.run(10); if ((over() >>> 24) > 100) early += 10; } check(VideoSetupManager.dim == 1 && VideoSetupManager.under > 170, "day again within seconds, the veil on the screen before the car switches (" + VideoSetupManager.under + ")"); check(early >= 50 && early <= 200, "and only just before (" + early + " ms)");
         int ticks = VideoSetupManager.dims; Handler.run(3000); check(VideoSetupManager.dims == ticks, "sent once"); Handler.run(2500); check(over() == 0, "lifted");
         VideoSetupManager.bright = false; for (int i = 0; i < 900 && over() == 0; i++) Handler.run(100); Handler.run(1000); PgsManager.listener.onRearViewStatusChanged(true); check(over() == 0, "a camera in the middle of it: no veil"); PgsManager.listener.onRearViewStatusChanged(false);
         VideoSetupManager.bright = true; Handler.run(9000); check(VideoSetupManager.dim == 1 && over() == 0, "light again in the middle of it: day, nothing left over");

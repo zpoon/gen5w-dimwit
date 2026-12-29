@@ -34,3 +34,8 @@ Read from US Ioniq 5 firmware 260903 (method names checked on the six US builds 
 - Settings > Display has one slider, no day and night. It is the rheostat (`getRheostatLevel`, 1 to 20): moved from 15 to 20 there, the only thing that moved among all the car's brightness settings was this, to 20, with our own cluster switch off (beta.18's watch, a photo). It lights the center screen and the instrument cluster.
 - It works in night too (his test with Dimwit off): night is some way below day at the same place. The `getDimming...` 5 and 5 don't move with it.
 - So from beta.19: `clusterDay` and `clusterNight`, two places for that slider. A hand on the car's slider sets the one it's in. The place it had before goes back on every way out.
+
+## The fade into night, measured (a video of beta.19, 2026-12-29; day at 20, night at 14, fade 12 s)
+
+- In the camera's light: day 1, night 0.30. Under the full veil (80 %) day went down to 0.15, then the car switched with the veil still on: under 0.01 for 0.3 s, and the veil's 0.7 s lift brought it to 0.30. Night's 0.30 was passed with the veil at 71 to 73 %.
+- So from beta.20 the veil ends at 71 % and goes in the same moment as the switch. The car's light changes within a few hundredths of a second of `setDim`.

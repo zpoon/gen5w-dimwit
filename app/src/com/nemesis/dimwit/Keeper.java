@@ -509,18 +509,17 @@ public final class Keeper extends Service {
         return dark && goal != mine;
     }
 
-    static final double VEIL = 0.8;
+    static final double VEIL = 0.71;       // where day under it is as bright as night: measured on Nick's car, day at 20 and night at 14
     private static final long[] DOWN = { 12000, 6000, 3000 };
-    private static final long LIFT = 1800, LIFT_NIGHT = 700;
+    private static final long LIFT = 1800;
     private long dayAt = -1;             // the veil put on for the day; the car switches once it is on the screen
     private volatile boolean veiled;
     private long turnAt = -1;            // when the car is to switch to night, under the veil
 
     /**
      * On a car with only a day and a night brightness the change is a jump. So it's hidden: into the night the picture darkens to about
-     * where night will be, the car switches under that, and the veil lifts; into the day the veil is there first. How far apart
-     * a car's two levels are isn't known, hence the lifting: what doesn't match goes by softly. On Nick's car (a video, 2026-12-29) night
-     * is far darker than day under a 60 % veil, and the car's light changed 0.1 s before a veil put on in the same go was seen.
+     * where night will be, and the car switches as the veil goes; into the day the veil is there first, and then lifts. On Nick's car (a video,
+     * 2026-12-29) the car's light changed 0.1 s before a veil put on in the same go was seen.
      */
     private boolean turn(SharedPreferences p, long now, int v) {
         if (v == 1) {
@@ -537,7 +536,7 @@ public final class Keeper extends Service {
             dayAt = -1;
             return true;
         }
-        if (dayAt >= 0) { dayAt = -1; tint.veil(0, LIFT_NIGHT); }      // dark again in that moment
+        if (dayAt >= 0) { dayAt = -1; tint.veil(0, LIFT / 2); }      // dark again in that moment
         if (screen.look() == 2) return false;
         if (turnAt < 0) {
             long down = DOWN[Math.max(0, Math.min(2, p.getInt("fade", 1)))];
@@ -569,9 +568,12 @@ public final class Keeper extends Service {
         tint.ready(soft && v == 2 && (is == 1 || Boolean.TRUE.equals(day)) || soft && v == 1 && is == 2);
         if (soft && (is != v || turnAt >= 0 || dayAt >= 0)) {
             if (!turn(p, now, v)) return;
+            // into the night the veil goes in the same moment: day under it was as dark as night is, and both together are black
+            // (a video, 2026-12-29: the car changes its light within a few hundredths of a second)
+            if (v == 2) tint.veil(0, 0);
             if (screen.look(v)) lookAt = now;
             lookSet = v;
-            tint.veil(0, v == 1 ? LIFT : LIFT_NIGHT);
+            if (v == 1) tint.veil(0, LIFT);
             return;
         }
         if (is != v && screen.look(v)) lookAt = now;
