@@ -13,7 +13,11 @@ public final class MainActivity extends Activity {
         panel = new Panel(this);
         setContentView(panel);
         Keeper.start(this);
+        if (getIntent().getBooleanExtra("road", false)) panel.open(2);
     }
+
+    /** opened by a held star key while it was already there */
+    @Override protected void onNewIntent(android.content.Intent i) { super.onNewIntent(i); if (i.getBooleanExtra("road", false)) panel.open(2); }
 
     private final Runnable again = new Runnable() { @Override public void run() { panel.invalidate(); panel.postDelayed(this, 500); } };
 

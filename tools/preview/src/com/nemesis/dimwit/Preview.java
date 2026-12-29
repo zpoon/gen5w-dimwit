@@ -90,13 +90,22 @@ public class Preview {
         s = state(2, 32, 32, -1); s.warmOn = false; s.warmth = Double.NaN; Keeper.state = s; shot("26-warmth-off");
         tap(1700, 448); check(!p.getBoolean("overPhone", true), "not over CarPlay"); s = state(2, 32, 32, -1); s.phone = true; Keeper.state = s; shot("27-over-the-phone"); tap(1700, 448);
 
-        tap(660, 60); check(v.page == 2, "Settings"); shot("30-settings");
+        tap(660, 60); check(v.page == 2, "Dark road"); Keeper.state = state(2, 32, 32, -1); shot("28-dark-road");
+        s = state(2, 10, 32, -1); s.road = true; s.key[1] = true; Keeper.state = s; shot("29-dark-road-on");
+        s = state(2, 10, 32, -1); s.mod = true; Keeper.state = s; shot("29b-as-mod");
+        tap(1824, 286); check(p.getInt("roadLevel", 0) == 12, "dark road brighter");
+        tap(882, 60); check(v.page == 3, "Settings"); shot("30-settings");
         s = state(600, 97, 97, -1); s.themeOn = false; s.themeOff = true; Keeper.state = s; shot("31-look-picked");
-        tap(1000, 160); check(p.getBoolean("theme", false), "steady look");
-        tap(1824, 288); check(p.getInt("dim", 0) == 90, "longer before dimming");
-        tap(1450, 524); check(p.getInt("fade", 1) == 0, "slower fade"); shot("32-settings");
+        tap(1000, 145); check(p.getBoolean("theme", false), "steady look");
+        tap(1000, 243); check(p.getBoolean("learn", false), "learn by itself"); tap(1000, 243);
+        tap(1824, 355); check(p.getInt("dim", 0) == 90, "longer before dimming");
+        tap(1450, 551); check(p.getInt("fade", 1) == 0, "slower fade"); shot("32-settings");
         v.height = 625; shot("33-with-top-bar"); v.height = 720;
         tap(200, 60); check(v.page == 0 && !v.shown().warm, "and back to Brightness");
+        p.edit().putInt("which", 0).putBoolean("on", true).commit(); v.which = 0; v.open(0);
+        p.edit().putString("hint", "0:2:55").commit(); Keeper.state = state(2, 55, 55, -1); shot("40-learned");
+        s = state(2, 55, 55, -1); s.park = false; Keeper.state = s; shot("41-learned-driving"); Keeper.state = state(2, 55, 55, -1); shot("40-learned");
+        tap(1450, 314); shot("42-kept"); check(Math.abs(v.shown().level(2) - 55) < 0.6 && Keeper.hint(v.getContext()) == null, "Keep it: the curve on the screen moved too");
         System.out.println(bad == 0 ? "screens ok" : bad + " FAILED");
         System.exit(bad == 0 ? 0 : 1);
     }

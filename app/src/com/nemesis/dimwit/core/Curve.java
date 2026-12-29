@@ -117,6 +117,23 @@ public final class Curve {
         return i;
     }
 
+    /**
+     * The owner set this level by hand in this light: the curve goes through it from now on. The line near it moves along,
+     * less the further away, so one correction doesn't make a bump; points further out only move where they'd be in the way.
+     */
+    public void teach(double l, double v) {
+        if (!warm && l >= Light.DAY) v = Math.max(v, DAY_FLOOR);
+        v = Math.max(least(), Math.min(100, v));
+        double at = x(l), by = v - level(l);
+        for (double[] p : points) { double d = (x(p[0]) - at) / 0.9; p[1] = Math.max(least(), Math.min(100, p[1] + by * Math.exp(-d * d))); }
+        int near = 0, i = 0;
+        for (int k = 0; k < points.size(); k++) if (Math.abs(x(points.get(k)[0]) - at) < Math.abs(x(points.get(near)[0]) - at)) near = k;
+        if (points.size() >= MOST || Math.abs(x(points.get(near)[0]) - at) < 0.35) { points.set(near, new double[] { l, v }); i = near; }
+        else { while (i < points.size() && x(points.get(i)[0]) < at) i++; points.add(i, new double[] { l, v }); }
+        for (int k = i - 1; k >= 0; k--) points.get(k)[1] = Math.min(points.get(k)[1], points.get(k + 1)[1]);
+        for (int k = i + 1; k < points.size(); k++) points.get(k)[1] = Math.max(points.get(k)[1], points.get(k - 1)[1]);
+    }
+
     public boolean remove(int i) {
         if (points.size() <= FEWEST || i < 0 || i >= points.size()) return false;
         points.remove(i);

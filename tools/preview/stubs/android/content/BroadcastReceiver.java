@@ -1,1 +1,1 @@
-package android.content; public abstract class BroadcastReceiver { public abstract void onReceive(Context c, Intent i); }
+package android.content; public abstract class BroadcastReceiver { public abstract void onReceive(Context c, Intent i); public final boolean isOrderedBroadcast() { return true; } public final void abortBroadcast() { } }

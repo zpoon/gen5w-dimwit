@@ -27,6 +27,23 @@ if [ -f "$DATA/files/taken" ]; then
     else log "no apk found: turn \"Brightness Auto-Adjusts\" on in the car's display settings"; fi
 fi
 
+# The star keys (Keys). The head unit's is changed through the car's mode service (call 37, setCustomKey), the wheel's is a
+# property. The service also keeps a copy per driver in $OEM and goes back to that at every start.
+ACTION=com.nemesis.dimwit.action.DARK_ROAD
+HEAD=com.mobis.intent.action.CUSTOM_SHORTCUT
+WHEEL=com.mobis.intent.action.SWRC_CUSTOM_SHORTCUT
+set_head() { service call com.hkmc.micom.mode 37 s16 "$1" >/dev/null 2>&1 || setprop persist.sys.key.custom "$1"; }
+OEM=${DIMWIT_OEM:-/oem_data/mode}
+# a key that pointed here would do nothing now: back to None, noted for an update (post.sh)
+rm -f "$STATE/star.head" "$STATE/star.wheel" "$STATE/star.files"
+if [ "$(getprop persist.sys.key.custom)" = "$ACTION" ]; then set_head "$HEAD"; : > "$STATE/star.head"; log "head unit star key: None"; fi
+if [ "$(getprop persist.sys.key.swrccustom)" = "$ACTION" ]; then setprop persist.sys.key.swrccustom "$WHEEL"; : > "$STATE/star.wheel"; log "wheel star key: None"; fi
+for f in "$OEM"/*persist.sys.key.custom "$OEM"/*persist.sys.key.swrccustom; do
+    [ -f "$f" ] && [ "$(cat "$f")" = "$ACTION" ] || continue
+    case "$f" in *swrccustom) echo "$WHEEL" > "$f" ;; *) echo "$HEAD" > "$f" ;; esac
+    echo "$f" >> "$STATE/star.files"
+done
+
 [ -d "$DATA/shared_prefs" ] || exit 0
 rm -rf "$KEEP.new"; mkdir -p "$KEEP.new"
 n=0; bad=0

@@ -15,6 +15,7 @@ import android.provider.Settings;
 import android.util.Log;
 
 import com.nemesis.dimwit.core.Curve;
+import com.nemesis.dimwit.core.Lesson;
 import com.nemesis.dimwit.core.Light;
 import com.nemesis.dimwit.core.Shade;
 import com.nemesis.dimwit.core.Steady;
@@ -45,6 +46,7 @@ public final class Keeper extends Service {
         double light = Double.NaN, wanted = Double.NaN, target = Double.NaN;
         boolean held, carAuto;    // carAuto: the owner turned the car's own back on
         boolean warmOn, themeOn, themeOff, night, camera, phone, ownFilter, cameraKnown = true;   // themeOff: the owner chose a look in the car's settings
+        boolean road, mod; boolean[] key = new boolean[2];     // road: dark road mode; key: which star keys are ours
         double warmth = Double.NaN, warmthWanted = Double.NaN; int tint;
         Boolean park, day;
         String trouble;
@@ -69,6 +71,10 @@ public final class Keeper extends Service {
     private int lookSet = -1;
     private boolean night, ownFilter, cameraKnown = true;
     private long cameraTry, lookAt;
+    private final Lesson lesson = new Lesson();
+    private volatile boolean road;
+    private volatile double lately = Double.NaN;
+    private long lightSince = -1;
     private Curve curve = Curve.first(0);
     private int raw = -1, sent = -1, took;
     private long tookAt, tryUntil, lastLog, lastSlow, lastBin, sentAt;
@@ -118,6 +124,8 @@ public final class Keeper extends Service {
         registerReceiver(sensor, f, null, h);
         h.post(new Runnable() { @Override public void run() {
             screen = new Screen(Keeper.this);
+            Keys.who();
+            if (!Keys.mod) Keys.keep();
             autoKeys = read(AUTO_KEYS); levelKeys = read(LEVEL_KEYS);
             settings();
             screen.ask();
@@ -157,6 +165,45 @@ public final class Keeper extends Service {
         } });
     }
 
+    /** dark road mode on, off, or the other way (null); what to say about it */
+    static String road(Context c, Boolean want) {
+        final Keeper k = running;
+        if (k == null) { start(c); return "Dimwit is starting. Press again in a moment."; }
+        boolean on = want == null ? !k.road : want;
+        if (on && Double.isNaN(k.lately)) return "Dimwit has no light reading yet";
+        if (on && k.lately >= Light.DAY) return "Dark road is for when it's dark";
+        k.road = on;
+        k.h.removeCallbacks(k.tick); k.h.post(k.tick);
+        return on ? "Dark road on" : "Dark road off";
+    }
+
+    /** what the owner's own level taught, waiting for a yes: {curve, light, level}; null none */
+    static double[] hint(Context c) {
+        try {
+            String[] x = prefs(c).getString("hint", "").split(":");
+            return new double[] { Integer.parseInt(x[0]), Double.parseDouble(x[1]), Double.parseDouble(x[2]) };
+        } catch (RuntimeException e) { return null; }
+    }
+
+    static void answer(Context c, boolean yes) {
+        double[] t = hint(c);
+        SharedPreferences.Editor e = prefs(c).edit().remove("hint");
+        if (yes && t != null) e.putString("curve" + (int) t[0], taught(c, t));
+        e.commit();
+        if (yes) changed();
+    }
+
+    private static String taught(Context c, double[] t) { Curve v = curve(c, (int) t[0]); v.teach(t[1], t[2]); return v.toString(); }
+
+    private void learn(SharedPreferences p, long now) {
+        if (!steady.held() || road) { lesson.drop(); return; }
+        double[] t = lesson.tick(now);
+        if (t == null || Math.abs(curve.level(t[0]) - t[1]) < 3) return;
+        int w = Math.max(0, Math.min(2, p.getInt("which", 0)));
+        p.edit().putString("hint", String.format(Locale.US, "%d:%.1f:%.0f", w, t[0], t[1])).commit();
+        if (p.getBoolean("learn", false)) answer(this, true);
+    }
+
     private void settings() {
         SharedPreferences p = prefs(this);
         curve = curve(this, Math.max(0, Math.min(2, p.getInt("which", 0))));
@@ -193,13 +240,18 @@ public final class Keeper extends Service {
             lastSlow = now;
             park = Screen.park(); day = screen.day();
             if (raw < 0) { int v = screen.light(); if (v > 0) { raw = v; light.read(v); } else screen.ask(); }
-            if (on) on = owner(p);
+            if (on || road) on = owner(p) && on;
+            if (!Keys.known) Keys.who();
             if (now / 10000 != (now - 2000) / 10000) ownFilter = screen.ownFilter();
         }
         boolean supported = screen.supported();
         double l = Double.NaN, want = Double.NaN;
         if (raw >= 0) {
             l = light.of(raw);
+            lesson.light(now, l);
+            lately = lesson.lately(now, 10000);
+            if (l < Light.DAY) lightSince = -1; else if (lightSince < 0) lightSince = now;
+            if (road && lightSince >= 0 && now - lightSince >= 8000) { road = false; Keys.toast(this, "Dark road off: it's light"); }
             want = curve.level(l);
             if (now - lastBin >= 1000) {
                 lastBin = now;
@@ -210,7 +262,9 @@ public final class Keeper extends Service {
         }
         long next = 1000;
         String trouble = null;
-        if (!on || !supported) {
+        if (on) learn(p, now);
+        boolean ours = on || road;
+        if (!ours || !supported) {
             if (had[0] != 0) release();
             steady = new Steady(); settings();
             if (!supported) trouble = Screen.error != null ? Screen.error : "This head unit doesn't set its screen by the light sensor";
@@ -222,20 +276,21 @@ public final class Keeper extends Service {
             if (Double.isNaN(steady.out())) steady.begin(beginAt(want));
             double out = steady.tick(now, want, Boolean.TRUE.equals(park));
             boolean trying = now < tryUntil && !tryWarm;
+            if (road) out = Math.max(5, Math.min(40, p.getInt("roadLevel", 10)));
             if (trying) out = tryLevel;
             if (!Double.isNaN(out) && take(now)) {
                 int v = Math.max(screen.least(), Math.min(100, (int) Math.round(out)));
                 if (v != sent && screen.level(v)) { sent = v; sentAt = now; }
-                if (trying || Math.abs(steady.out() - steady.target()) > 0.5) next = 250;
+                if (trying || !road && Math.abs(steady.out() - steady.target()) > 0.5) next = 250;
             }
             if (fighting) trouble = "Something else keeps setting the screen";
             else if (sent < 0 && Screen.error != null && !Double.isNaN(out)) trouble = Screen.error;
         }
         State s = new State();
         if (extras(p, now, l, s)) next = 250;
-        log(now, l, want, on, s);
+        log(now, l, want, ours, s);
         s.running = true; s.on = on; s.supported = supported; s.raw = raw; s.light = l; s.wanted = want;
-        s.level = on ? sent : -1; s.least = screen.least(); s.target = steady.target(); s.held = steady.held();
+        s.level = ours ? sent : -1; s.road = road; s.mod = Keys.mod; s.key = new boolean[] { Keys.ours(0), Keys.ours(1) }; s.least = screen.least(); s.target = steady.target(); s.held = steady.held();
         s.dimsIn = on ? steady.dimsIn(now, Boolean.TRUE.equals(park)) : -1;
         s.carAuto = p.getBoolean("carAuto", false); s.park = park; s.day = day; s.trouble = trouble;
         s.scale = new Light(light.save()); s.been = been.clone();
@@ -277,7 +332,8 @@ public final class Keeper extends Service {
         // the plain key follows the driver profile in use, so a change of driver would look like a tap: only where there are no profiles
         boolean each = a[1] >= 0 || a[2] >= 0;
         for (int i = each ? 1 : 0; i < a.length; i++) if (a[i] != a0[i] && a[i] == Screen.AUTO) {
-            p.edit().putBoolean("on", false).putBoolean("carAuto", true).commit();
+            if (p.getBoolean("on", false)) p.edit().putBoolean("on", false).putBoolean("carAuto", true).commit();
+            road = false;
             if (screen.mode(Screen.AUTO)) note(0, -1, had[2]);   // we may just have taken it; if this fails, the next step's release does it
             sent = -1;
             return false;
@@ -286,7 +342,9 @@ public final class Keeper extends Service {
         boolean ours = SystemClock.elapsedRealtime() - sentAt < 5000;
         for (int i = 0; i < l.length; i++) if (l[i] != l0[i] && l[i] >= 1 && l[i] <= 100 && !(ours && Math.abs(l[i] - sent) <= 8) && l[i] != sent && !Double.isNaN(wanted())) {
             sent = l[i];
-            steady.hold(l[i], wanted());
+            road = false;
+            if (p.getBoolean("on", false)) { steady.hold(l[i], wanted()); lesson.set(SystemClock.elapsedRealtime(), l[i]); }
+            else { note(0, -1, had[2]); return false; }   // only dark road was ours: their level stays
         }
         return true;
     }
@@ -310,7 +368,7 @@ public final class Keeper extends Service {
         extra = Math.max(0, Math.min(50, p.getInt("extra", 0)));
         boolean gone = new File(getFilesDir(), RELEASED).exists(), fading = false;
         int argb = 0;
-        if (Double.isNaN(l) || gone || !warmOn && extra == 0) {
+        if (Double.isNaN(l) || gone || !warmOn && extra == 0 && !road) {
             cool = pace(p, new Steady()); clear = pace(p, new Steady());
         } else {
             cool.begin(100); clear.begin(100);
@@ -324,7 +382,7 @@ public final class Keeper extends Service {
                 cameras.look();
                 overPhone = p.getBoolean("overPhone", true);
                 cover();
-                argb = Shade.argb(warmOn ? 100 - c : 0, 100 - d);
+                argb = road ? Shade.argb(p.getInt("roadWarm", 80), p.getInt("roadExtra", 20)) : Shade.argb(warmOn ? 100 - c : 0, 100 - d);
                 fading = now < tryUntil && tryWarm || Math.abs(cool.out() - cool.target()) > 0.5 || Math.abs(clear.out() - clear.target()) > 0.5;
             }
             s.warmth = warmOn && cameraKnown ? 100 - c : Double.NaN;

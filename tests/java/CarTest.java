@@ -3,6 +3,7 @@ package com.nemesis.dimwit;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Handler;
+import android.os.SystemProperties;
 import android.provider.Settings;
 import android.content.ComponentName;
 import android.view.ExtendedWindowManager;
@@ -31,6 +32,44 @@ public class CarTest {
     }
     static int over() { return WindowManager.over(); }
     static ComponentName w(String c) { return new ComponentName("x", c); }
+
+    static String press() { Context.toast = null; new Keys().onReceive(new Context(), new Intent(Keys.ACTION)); Handler.run(1100); return Context.toast; }
+    static void hand(int v) { VideoSetupManager.level = v * 10; Settings.System.all.put("manual_bright_dr1", v); Handler.run(3000); }
+
+    /** dark road mode and the star keys, then learning from a level set by hand */
+    static void roads() {
+        set("warm", false); set("theme", false); on(false); VideoSetupManager.mode = 1; sensor(1000, 60);
+        check(press().contains("when it's dark") && VideoSetupManager.mode == 1, "star key in daylight: no, and why");
+        sensor(257, 30); check("Dark road on".equals(press()) && VideoSetupManager.mode == 2 && VideoSetupManager.level == 100 && over() != 0, "star key in the dark: 10 %, warm, at once");
+        check(f("taken").exists(), "what the car had is kept for it");
+        PgsManager.listener.onRearViewStatusChanged(true); check(over() == 0, "the camera clears it"); PgsManager.listener.onRearViewStatusChanged(false); Handler.run(3000);
+        for (int i = 0; i < 5; i++) { sensor(700, 2); sensor(257, 6); }
+        check(Keeper.state.road, "headlights coming the other way: it stays");
+        check("Dark road off".equals(press()) && VideoSetupManager.mode == 1 && over() == 0 && !f("taken").exists(), "again: off, the car's own back");
+        press(); Context.toast = null; sensor(1000, 12);
+        check(!Keeper.state.road && VideoSetupManager.mode == 1 && over() == 0 && Context.toast != null, "it gets light: ends by itself, and says so");
+        sensor(257, 30); press(); hand(50);
+        check(!Keeper.state.road && VideoSetupManager.level == 500 && VideoSetupManager.mode == 2 && !f("taken").exists(), "brightness set by hand meanwhile: theirs stays, mode off");
+        VideoSetupManager.mode = 1; Settings.System.all.put("setting_option_information_dr1", 1); on(true); sensor(257, 90); int night = VideoSetupManager.level;
+        press(); check(VideoSetupManager.level == 100, "with steady brightness on"); press(); check(Math.abs(VideoSetupManager.level - night) <= 10, "and back to the curve");
+        new Keys().onReceive(new Context(), new Intent(Keys.ACTION).putExtra("on", false)); Handler.run(1100); check(!Keeper.state.road, "asked for off while off: stays off");
+
+        Keeper.answer(new Context(), false); hand(55); Handler.run(10000); check(Keeper.hint(new Context()) == null, "a level set by hand: not a lesson yet");
+        Handler.run(30000); double[] h = Keeper.hint(new Context());
+        check(h != null && h[2] == 55 && h[1] < 3 && Keeper.curve(new Context(), 0).level(1) < 50, "left alone: offered, nothing changed yet");
+        Keeper.answer(new Context(), true); Handler.run(8000);
+        check(Math.abs(Keeper.curve(new Context(), 0).level(h[1]) - 55) < 0.5 && Keeper.hint(new Context()) == null && Math.abs(VideoSetupManager.level - 550) <= 10 && !Keeper.state.held, "yes: the curve goes through it, and the screen doesn't move");
+        hand(25); Handler.run(40000); Keeper.answer(new Context(), false); check(Keeper.hint(new Context()) == null && Keeper.curve(new Context(), 0).level(1) > 50, "no: the curve stays");
+        Keeper.changed(); Handler.run(60000); set("learn", true); hand(40); Handler.run(40000);
+        check(Keeper.hint(new Context()) == null && Math.abs(Keeper.curve(new Context(), 0).level(1) - 40) < 1, "learning by itself: no question"); set("learn", false);
+        on(false); Handler.run(2000);
+
+        SystemProperties.all.put("persist.sys.key.custom", "com.example.mine");
+        check(Keys.change(new Context(), 0, true) == null && Keys.ours(0) && !Keys.ours(1), "head unit's key: ours");
+        check(Keys.change(new Context(), 1, true) == null && Keys.ours(1), "the wheel's too");
+        Keys.change(new Context(), 0, false); Keys.change(new Context(), 1, false);
+        check("com.example.mine".equals(SystemProperties.all.get("persist.sys.key.custom")) && Keys.NONE[1].equals(SystemProperties.all.get("persist.sys.key.swrccustom")), "off: what they did before");
+    }
 
     /** the tint and the light or dark look, with brightness off: each works by itself */
     static void extras() {
@@ -78,6 +117,7 @@ public class CarTest {
         set("theme", true); Handler.run(8000); android.os.SystemClock.now += 100000; Handler.run(3000);
         VideoSetupManager.dim = 1; Handler.run(3000);
         check(VideoSetupManager.dim == 1 && !Keeper.state.themeOn && Keeper.state.themeOff && !f("taken").exists(), "the owner picks a look in the car's settings: theirs stays, ours goes off");
+        roads();
         set("warm", true); sensor(257, 90); check(over() != 0, "warm again"); stop(); Handler.run(100); check(over() == 0, "stopped: no tint left behind");
         int[] a = Restore.was("0,-1,0"), b = Restore.was("2,37,-1"), c = Restore.was("rubbish"), e = Restore.was("1,-1,3");
         check(a[0] == 0 && a[2] == 0 && b[0] == 2 && b[1] == 37 && b[2] == -1 && c[0] == 1 && c[2] == 0 && e[0] == 1 && e[2] == 3, "Restore reads what was noted");

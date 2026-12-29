@@ -134,6 +134,38 @@ public class CoreTest {
         check(w.s.dimsIn(w.t, false) > 0 && new Steady().dimsIn(0, false) == -1, "and nothing before it knows");
     }
 
+    static void lessons() {
+        Random r = new Random(9);
+        boolean through = true, order = true, back = true; double worst = 0;
+        for (int n = 0; n < 5000; n++) {
+            Curve c = Curve.first(r.nextInt(4));
+            for (int k = 0; k < 12; k++) {
+                double l = Math.exp(r.nextDouble() * 9) - 1, v = 1 + r.nextDouble() * 99;
+                c.teach(l, v);
+                if (!c.warm && l >= Light.DAY) v = Math.max(v, Curve.DAY_FLOOR);
+                if (Math.abs(c.level(l) - v) > 0.01) through = false;
+                for (int i = 1; i < c.points.size(); i++) if (c.points.get(i)[0] <= c.points.get(i - 1)[0] || c.points.get(i)[1] < c.points.get(i - 1)[1]) order = false;
+                if (c.points.size() > Curve.MOST) order = false;
+                if (Curve.parse(c.toString(), null, c.warm) == null) back = false;
+            }
+        }
+        check(through, "learning: the curve goes through what was set");
+        check(order && back, "learning: 60,000 lessons: still a curve, points in order, can be saved");
+        Curve c = Curve.first(0); double far = c.level(800), dark = c.level(2);
+        c.teach(2, 20);
+        check(Math.abs(c.level(800) - far) < 1 && c.level(2) < dark - 5, "learning: a night level leaves the day alone");
+
+        Lesson a = new Lesson(); double[] got = null;
+        for (int t = 0; t < 90; t++) { a.light(t * 1000, 100 + t % 7); if (t == 20) a.set(20000, 44); double[] g = a.tick(t * 1000); if (g != null) got = g; }
+        check(got != null && got[1] == 44 && Math.abs(got[0] - 103) < 4, "a level left alone in steady light: learned once");
+        a = new Lesson(); got = null;
+        for (int t = 0; t < 90; t++) { a.light(t * 1000, t < 30 ? 2 : 800); if (t == 20) a.set(20000, 44); double[] g = a.tick(t * 1000); if (g != null) got = g; }
+        check(got == null, "set while the light changed: nothing");
+        a = new Lesson(); got = null;
+        for (int t = 0; t < 45; t++) { a.light(t * 1000, 100); if (t == 10 || t == 18 || t == 25) a.set(t * 1000, 40 + t); double[] g = a.tick(t * 1000); if (g != null) got = g; }
+        check(got == null, "still being adjusted: not yet");
+    }
+
     /** what a pixel becomes under the tint */
     static double under(int argb, int shift, double in) { double a = (argb >>> 24) / 255.0; return in * (1 - a) + (argb >> shift & 255) * a; }
 
@@ -155,7 +187,7 @@ public class CoreTest {
     }
 
     public static void main(String[] a) {
-        light(); curve(); shade(); drives();
+        light(); curve(); lessons(); shade(); drives();
         System.out.println(bad == 0 ? "all passed" : bad + " FAILED");
         System.exit(bad == 0 ? 0 : 1);
     }

@@ -14,6 +14,7 @@ public class Context {
     public Context getApplicationContext() { return this; }
     public static final String WINDOW_SERVICE = "window";
     public Object getSystemService(String n) { return android.view.WindowManager.it; }
+    public static String toast; public void sendBroadcast(Intent i) { if (i.said != null) toast = i.said; } public void startActivity(Intent i) { }
     public Object startService(Intent i) { return null; }
     public Intent registerReceiver(BroadcastReceiver r, IntentFilter f, String p, android.os.Handler h) { receivers.add(r); return null; }
     public void unregisterReceiver(BroadcastReceiver r) { receivers.remove(r); }

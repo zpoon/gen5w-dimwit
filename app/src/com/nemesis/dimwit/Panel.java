@@ -24,7 +24,7 @@ import java.util.List;
 
 /**
  * The screen: Brightness and Warmth, each a curve on the left, dragged with a finger, and what's going on on the right;
- * and Settings, the waits and the light or dark look. Drawn at
+ * Dark road, the star key's mode; and Settings, the waits and the light or dark look. Drawn at
  * 1920 x 720 and scaled to the view's height; extra width (the car's top bar takes height) goes to the graph.
  * Text is 24 px or more and 7:1 or better, targets 72 px or more. Curves are only changed in Park.
  */
@@ -32,7 +32,8 @@ final class Panel extends View {
     private static final int BG = 0xFF0E1014, INK = 0xFFF4F1EA, SOFT = 0xFFBDBBB4, LINE = 0xFF2C3038, KEY = 0xFF20242C, SUN = 0xFFFFC861, EMBER = 0xFFFF9A5C, ON_SUN = 0xFF1B1405;
     private static final float L = 120, T = 128, B = 584;   // the graph
     private static final int[] DIMS = { 10, 20, 30, 45, 60, 90, 120, 180, 300 }, BRIGHTS = { 1, 2, 3, 5, 8, 12, 15 };
-    private static final String[] PAGES = { "Brightness", "Warmth", "Settings" };
+    private static final String[] PAGES = { "Brightness", "Warmth", "Dark road", "Settings" };
+    private static final int[] LEVELS = { 5, 8, 10, 12, 16, 20, 30, 40 }, WARMS = { 0, 20, 40, 60, 80, 100 };
     private static final String[] FADES = { "Slow", "Normal", "Fast" };
 
     private interface Tap { void go(); }
@@ -114,20 +115,24 @@ final class Panel extends View {
         hits.clear();
         if (!parked()) { picked = -1; if (dragging) { dragging = false; save(); } }
         tabs(c);
-        if (page == 2) settings(c);
+        if (page != 1 && !dragging) {   // it may have learned something meanwhile
+            Curve now = Keeper.curve(getContext(), which);
+            if (page == 0 && !now.toString().equals(curve.toString())) { curve = now; picked = -1; }
+        }
+        if (page == 2) road(c); else if (page == 3) settings(c);
         else { graph(c); if (page == 0) brightness(c); else warmth(c); }
         c.restore();
     }
 
     private void tabs(Canvas c) {
         float x = L;
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < 4; i++) {
             final int n = i;
             button(c, PAGES[i], x, 24, x + 210, 96, i == page, i == page ? null : new Tap() { public void go() { open(n); } });
             x += 222;
         }
-        if (page == 2) return;
-        if (!parked()) { text(c, "Curves can be changed in Park", R, 70, 26, SOFT, Paint.Align.RIGHT, false); return; }
+        if (page > 1) return;
+        if (!parked()) { text(c, "Edit curves in Park", R, 70, 26, SOFT, Paint.Align.RIGHT, false); return; }
         if (picked >= 0 && curve.points.size() > Curve.FEWEST) button(c, "Remove point", R - 250, 24, R, 96, false, new Tap() { public void go() {
             if (curve.remove(picked)) { picked = -1; save(); }
         } });
@@ -190,6 +195,12 @@ final class Panel extends View {
         c.drawPath(line, p);
         p.setStyle(Paint.Style.FILL);
 
+        double[] hint = page == 0 && s.on ? Keeper.hint(getContext()) : null;
+        if (hint != null && (int) hint[0] == which) {
+            p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(5); p.setColor(EMBER);
+            c.drawCircle(x(hint[1]), y(hint[2]), 20, p);
+            p.setStyle(Paint.Style.FILL);
+        }
         // now: a ring where the curve would have the screen for this light, a dot where it is
         if (!Double.isNaN(s.light)) {
             double now = curve.warm ? s.warmOn ? s.warmth : Double.NaN : s.level > 0 ? s.level : Double.NaN;
@@ -244,10 +255,21 @@ final class Panel extends View {
     private void brightness(Canvas c) {
         final float l = R + 80, r = wide - 60;
         toggle(c, "Steady brightness", l, r, 24, "on", s.on);
-        figure(c, s.on && s.level > 0 ? String.valueOf(s.level) : s.on ? "–" : "Off", s.on && s.level > 0, says(), l, s.trouble != null && s.on);
+        final double[] hint = s.on ? Keeper.hint(getContext()) : null;
+        boolean is = s.level > 0 && (s.on || s.road);
+        figure(c, is ? String.valueOf(s.level) : s.on ? "–" : "Off", is,
+            hint != null ? new String[] { "You chose " + Math.round(hint[2]) + "% in this much light." } : says(), l, s.trouble != null && s.on);
+        if (hint != null) {
+            if (!parked()) text(c, "Keep it on the curve? Ask me in Park.", l, 298, 26, SOFT, Paint.Align.LEFT, false);
+            else {
+                float half = (r - l - 8) / 2;
+                button(c, "Keep it", l, 284, l + half, 356, true, new Tap() { public void go() { if ((int) hint[0] != which) { which = (int) hint[0]; prefs.edit().putInt("which", which).commit(); } Keeper.answer(getContext(), true); } });
+                button(c, "No, thanks", l + half + 8, 284, r, 356, false, new Tap() { public void go() { Keeper.answer(getContext(), false); } });
+            }
+        }
         if (s.on && s.held) button(c, "Back to curve", r - 230, 140, r, 212, false, new Tap() { public void go() { Keeper.changed(); } });
 
-        text(c, "Curve", l, 370, 26, SOFT, Paint.Align.LEFT, false);
+        if (hint == null) text(c, "Curve", l, 370, 26, SOFT, Paint.Align.LEFT, false);
         float bw = (r - l - 16) / 3;
         for (int i = 0; i < 3; i++) {
             final int n = i;
@@ -282,6 +304,7 @@ final class Panel extends View {
 
     private String[] warmSays() {
         if (!s.running) return new String[] { "Starting…" };
+        if (s.road) return new String[] { "Dark road mode is on." };
         if (!s.warmOn) return new String[] { "Less blue as it gets dark." };
         if (!s.cameraKnown) return new String[] { "Off: the car doesn't say when", "a camera is showing." };
         if (Double.isNaN(s.light)) return new String[] { "Waiting for the light sensor" };
@@ -291,32 +314,68 @@ final class Panel extends View {
         return new String[] { "Less blue, for the dark." };
     }
 
-    /** the waits, the light or dark look and the log: a list */
+    /** a list: a title and a line under it each, from the top; the controls go beside them */
+    private void rows(Canvas c, float high, String[][] rows) {
+        float r = wide - 60;
+        for (int i = 0; i < rows.length; i++) {
+            float y = 116 + i * high;
+            if (rows[i][0] != null) text(c, rows[i][0], L, y + 40, 30, INK, Paint.Align.LEFT, true);
+            text(c, rows[i][1], L, y + 77, 26, SOFT, Paint.Align.LEFT, false);
+            if (i > 0) { p.setColor(LINE); c.drawRect(L, y - 7, r, y - 5, p); }
+        }
+    }
+
+    private boolean noted() { return note != null && android.os.SystemClock.elapsedRealtime() < noteTo; }
+
+    /** a very dim, warm screen for an unlit road, on the star key */
+    private void road(Canvas c) {
+        final float r = wide - 60;
+        String keys = Keys.busy ? "Changing…" : Keys.said != null ? Keys.said
+            : s.mod ? "Choose \"Dimwit: Dark road\" for a ★ key in the car's own button settings." : "A press switches it on or off. Held, the key opens Dimwit.";
+        rows(c, 118, new String[][] {
+            { "Dark road", noted() ? note : "A very dim, warm screen for a road without lights. It ends by itself when it gets light." },
+            { "Brightness", "Of the screen, while it's on." },
+            { "Warmth", "Less blue. Gone while a camera shows." },
+            { "Extra dim", "Darker than the car goes." },
+            { "★ key", keys },
+        });
+        final boolean on = s.road;
+        round(c, r - 104, 126, r, 178, 26, on ? SUN : 0xFF4A505C);
+        p.setColor(on ? ON_SUN : INK); c.drawCircle(on ? r - 26 : r - 78, 152, 19, p);
+        hit(L, 116, r, 200, new Tap() { public void go() { String t = Keeper.road(getContext(), !on); if (!t.startsWith("Dark road o")) say(t); } });
+        int level = prefs.getInt("roadLevel", 10), warm = prefs.getInt("roadWarm", 80), extra = prefs.getInt("roadExtra", 20);
+        step(c, null, level + "%", L, r, 250, "roadLevel", LEVELS, level);
+        step(c, null, warm == 0 ? "Off" : warm + "%", L, r, 368, "roadWarm", WARMS, warm);
+        step(c, null, extra == 0 ? "Off" : extra + "%", L, r, 486, "roadExtra", Shade.EXTRA, extra);
+        if (!s.mod) for (int i = 0; i < 2; i++) {
+            final int k = i;
+            final boolean ours = s.key[i];
+            button(c, Keys.NAME[i], r - 520 + i * 264, 604, r - 264 + i * 264, 676, ours, Keys.busy || !parked() ? null : new Tap() { public void go() { Keys.set(getContext(), k, !ours); } });
+        }
+    }
+
+    /** the waits, the light or dark look, learning and the log */
     private void settings(Canvas c) {
-        final float l = L, r = wide - 60, x = r - 480;
+        final float r = wide - 60, x = r - 480;
         final int dim = prefs.getInt("dim", 60), bright = prefs.getInt("bright", 3), fade = Math.max(0, Math.min(2, prefs.getInt("fade", 1)));
-        String[][] rows = {
-            { "Steady day and night look", s.themeOff ? "Off: you picked a look in the car's settings." : "The light or dark look, on CarPlay and Android Auto too, doesn't flip under a bridge." },
+        rows(c, 98, new String[][] {
+            { null, s.themeOff ? "Off: you picked a look in the car's settings." : "The light or dark look, on CarPlay and Android Auto too, doesn't flip under a bridge." },
+            { null, "Set the brightness in the car's settings and the curve moves to match, without asking first." },
             { "Wait to dim", "How long it has to stay dark first." },
             { "Wait to brighten", "Short, so the screen can be read again soon." },
             { "Fade", "How fast it gets darker or warmer." },
-            { "Sensor log", note != null && android.os.SystemClock.elapsedRealtime() < noteTo ? note + "." : "Light and brightness over time. Nothing about where you've been." },
-        };
-        for (int i = 0; i < rows.length; i++) {
-            float y = 120 + i * 118;
-            if (i == 0) toggle(c, rows[i][0], l, r, y, "theme", s.themeOn);
-            else text(c, rows[i][0], l, y + 47, 30, INK, Paint.Align.LEFT, true);
-            text(c, rows[i][1], l, y + 88, 26, SOFT, Paint.Align.LEFT, false);
-            if (i > 0) { p.setColor(LINE); c.drawRect(l, y - 7, r, y - 5, p); }
-        }
-        step(c, null, dim < 120 ? dim + " s" : dim / 60 + " min", l, r, 252, "dim", DIMS, dim);
-        step(c, null, bright + " s", l, r, 370, "bright", BRIGHTS, bright);
+            { "Sensor log", noted() ? note + "." : "Light and brightness over time. Nothing about where you've been." },
+        });
+        toggle(c, "Steady day and night look", L, r, 109, "theme", s.themeOn);
+        toggle(c, "Learn by itself", L, r, 207, "learn", prefs.getBoolean("learn", false));
+        step(c, null, dim < 120 ? dim + " s" : dim / 60 + " min", L, r, 319, "dim", DIMS, dim);
+        step(c, null, bright + " s", L, r, 417, "bright", BRIGHTS, bright);
         float bw = (r - x - 16) / 3;
         for (int i = 0; i < 3; i++) {
             final int n = i;
-            button(c, FADES[i], x + i * (bw + 8), 488, x + i * (bw + 8) + bw, 560, i == fade, i == fade || !parked() ? null : new Tap() { public void go() { set("fade", n); } });
+            button(c, FADES[i], x + i * (bw + 8), 515, x + i * (bw + 8) + bw, 587, i == fade, i == fade || !parked() ? null : new Tap() { public void go() { set("fade", n); } });
         }
-        button(c, saving ? "Saving…" : "Save to USB", r - 260, 606, r, 678, false, saving ? null : new Tap() { public void go() { export(); } });
+        button(c, saving ? "Saving…" : "Save to USB", r - 260, 613, r, 685, false, saving ? null : new Tap() { public void go() { export(); } });
     }
 
     private void step(Canvas c, String t, String v, float l, float r, float y, final String key, final int[] of, int now) {
@@ -332,6 +391,7 @@ final class Panel extends View {
     private String[] says() {
         if (!s.running) return new String[] { "Starting…" };
         if (!s.supported) return new String[] { "This head unit doesn't set its", "screen by the light sensor." };
+        if (s.road) return new String[] { "Dark road mode is on." };
         if (!s.on) return s.carAuto ? new String[] { "You turned the car's own", "automatic brightness on." } : new String[] { "The car sets the screen." };
         if (s.trouble != null) return s.trouble.startsWith("Something") ? new String[] { "Something else keeps setting", "the screen, so this has stopped." } : wrap(s.trouble);
         if (s.held) return new String[] { "You set this level. It stays until", "the light really changes." };
@@ -354,7 +414,7 @@ final class Panel extends View {
             case MotionEvent.ACTION_DOWN: {
                 downX = ex; downY = ey; moved = false; pressed = null;
                 for (Hit h : hits) if (ex >= h.l && ex <= h.r && ey >= h.t && ey <= h.b) pressed = h;
-                if (pressed != null || !parked() || page == 2) break;
+                if (pressed != null || !parked() || page > 1) break;
                 // the nearest point within a fingertip; the picked one first when two are close
                 double best = 62;
                 int at = -1;
@@ -382,7 +442,7 @@ final class Panel extends View {
                 } else if (dragging) {
                     dragging = false;
                     if (moved) save();
-                } else if (!moved && parked() && page != 2 && ex >= L && ex <= R && ey >= T - 20 && ey <= B + 10) {
+                } else if (!moved && parked() && page < 2 && ex >= L && ex <= R && ey >= T - 20 && ey <= B + 10) {
                     if (picked >= 0) picked = -1;       // a tap beside it lets go of it first
                     else {
                         int i = curve.add(lightAt(ex));

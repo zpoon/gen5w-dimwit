@@ -1,3 +1,5 @@
+<img src="docs/icon.png" width="96" alt="">
+
 # Dimwit
 
 Steady screen brightness and night warmth for Hyundai and Kia Gen5W head units.
@@ -9,6 +11,8 @@ dims when it has really been dark for a while (a minute, unless you choose other
 
 - **Curves:** drag the points to choose how bright the screen is for each amount of light. Tap to add a point. There are three curves, each with a reset.
 - **Night warmth:** a second curve takes blue away as it gets dark, over CarPlay and Android Auto too (the car's own filter leaves those out). It disappears while a camera is showing.
+- **Dark road:** one press of the ★ key gives a very dim, warm screen for a road without lights. Another press, or daylight, ends it. As an HMG-API mod, choose "Dimwit: Dark road" in the car's button settings; with NEMESIS, choose the key on Dimwit's Dark road page.
+- **Learns from you:** set the brightness in the car's settings and leave it, and Dimwit offers to move the curve to match, or does it by itself if you switch that on.
 - **Extra dim:** darker than the car goes, only when it's dark outside.
 - **Steady day and night look:** the light or dark look, on CarPlay and Android Auto too, stops flipping under bridges.
 - **Waits and fade:** how long before it dims or brightens, and how fast it fades.

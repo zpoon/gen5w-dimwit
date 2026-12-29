@@ -19,6 +19,17 @@
       </intent-filter>
     </activity>
     <service android:name=".Keeper" android:exported="false" />
+    <!-- the star key: dark road mode (Keys) -->
+    <receiver android:name=".Keys" android:exported="true">
+      <intent-filter><action android:name="com.nemesis.dimwit.action.DARK_ROAD" /></intent-filter>
+    </receiver>
+    <!-- a held star key: the car's button settings (0) would open and forget our action; ccNC Home (1000) and Kilowatch (900) go first -->
+    <receiver android:name=".Keys$Held" android:exported="true">
+      <intent-filter android:priority="890">
+        <action android:name="com.mobis.intent.action.CUSTOM_SHORTCUT" />
+        <action android:name="com.mobis.intent.action.SWRC_CUSTOM_SHORTCUT" />
+      </intent-filter>
+    </receiver>
     <receiver android:name=".Keeper$Boot" android:exported="true">
       <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /></intent-filter>
       <intent-filter><action android:name="android.intent.action.MY_PACKAGE_REPLACED" /></intent-filter>
