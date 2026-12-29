@@ -14,7 +14,7 @@ dims when it has really been dark for a while (a minute, unless you choose other
 - **Dark road:** one press of the ★ key gives a very dim, warm screen for a road without lights. Another press, or daylight, ends it. As an HMG-API mod, choose "Dimwit: Dark road" in the car's button settings; with NEMESIS, choose the key on Dimwit's Dark road page.
 - **Learns from you:** set the brightness in the car's settings and leave it, and Dimwit offers to move the curve to match, or does it by itself if you switch that on.
 - **Extra dim:** darker than the car goes, only when it's dark outside.
-- **Steady day and night look:** the light or dark look, on CarPlay and Android Auto too, stops flipping under bridges.
+- **Steady day and night look:** the light or dark look, on CarPlay and Android Auto too, stops flipping under bridges. It comes on with steady brightness; switch it off in Settings if you'd rather not.
 - **Waits and fade:** how long before it dims or brightens, and how fast it fades.
 - **Your own level:** set the brightness in the car's settings and it stays until the light really changes. Turning the car's automatic brightness on switches Dimwit off.
 - **Off means off:** switching it off or removing it gives the screen back to the car as it was.

@@ -33,5 +33,5 @@ Steady screen brightness for Gen5W head units (Android 4.4). One app (`com.nemes
 - Whether the car notes levels set this way in its own settings (`Keeper.owner` allows for it).
 - Whether the tint shows over CarPlay's and Android Auto's video (they're ordinary video surfaces, and the tint is on the top layer), and whether it costs smoothness there: "Try it for 30 s".
 - How soon it goes when reverse is chosen, and whether surround-view cars name their pictures as `Cameras` expects (only a rear-camera car can be tried by Nick).
-- Whether `setDim` changes the brightness on a car with the newer sensor.
+- Whether `setDim` changes the brightness on a car with the newer sensor. In case it does, the steady look comes on with Steady brightness there too (Nick, 2026-12-29), until the owner chooses (`theme`).
 - `app/stubs`: a few of the car's classes, to compile against; they must never be in the app.

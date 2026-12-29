@@ -452,7 +452,7 @@ final class Panel extends View {
         final float r = wide - 60, x = r - 480;
         final int dim = prefs.getInt("dim", 60), bright = prefs.getInt("bright", 3), fade = Math.max(0, Math.min(s.pair ? 3 : 2, prefs.getInt("fade", s.pair ? 3 : 1)));
         rows(c, 98, new String[][] {
-            { s.pair ? "Steady day and night look" : null, s.pair ? "Comes with Steady brightness on your car." : s.themeOff ? "Off: you picked a look in the car's settings." : "The light or dark look, on CarPlay and Android Auto too, doesn't flip under a bridge." },
+            { s.pair ? "Steady day and night look" : null, s.pair ? "Comes with Steady brightness on your car." : s.themeOff ? "Off: you picked a look in the car's settings." : "Comes on with Steady brightness. The light or dark look, on your phone's screen too, doesn't flip under a bridge." },
             { s.pair ? "Learn by itself" : null, s.pair ? "Not on your car: it has no curve to learn." : "Set the brightness in the car's settings and the curve moves to match, without asking first." },
             { "Wait to dim", "How long it has to stay dark first." },
             { "Wait to brighten", "Short, so the screen can be read again soon." },

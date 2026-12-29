@@ -190,6 +190,9 @@ public class CarTest {
         set("extra", 0); check(over() == 0, "off: gone");
 
         VideoSetupManager.dim = 0; int d = VideoSetupManager.dims; sensor(1000, 70);
+        Keeper.prefs(new Context()).edit().remove("theme").commit(); on(false); Handler.run(3000); check(VideoSetupManager.dim == 0, "no steady look by itself");
+        on(true); Handler.run(8000); check(VideoSetupManager.dim == 1 && Keeper.state.themeOn, "newer sensor: the steady look comes with Steady brightness"); on(false); Handler.run(3000); check(VideoSetupManager.dim == 0, "and goes with it");
+        set("theme", false); on(true); Handler.run(8000); check(VideoSetupManager.dim == 0 && !Keeper.state.themeOn, "not for who switched it off"); on(false); Handler.run(3000);
         set("theme", true); Handler.run(8000);
         check(VideoSetupManager.dim == 1 && "0,-1,0".equals(Keeper.line(f("taken"))), "steady look: day, and what the car had is kept");
         d = VideoSetupManager.dims; for (int i = 0; i < 10; i++) { sensor(257, 5); sensor(1000, 8); }
@@ -221,7 +224,7 @@ public class CarTest {
         check(VideoSetupManager.mode == 1 && VideoSetupManager.sets == 0 && ClusterManager.asked > 0, "on, but no reading from the sensor yet: not touched");
         sensor(1000, 10);
         int day = VideoSetupManager.level;
-        check(VideoSetupManager.mode == 2 && day > 900 && "1,-1,-1".equals(Keeper.line(f("taken"))), "a reading: the screen is ours, and what the car had is kept");
+        check(VideoSetupManager.mode == 2 && day > 900 && "1,-1,0".equals(Keeper.line(f("taken"))), "a reading: the screen is ours, and what the car had is kept");
         int n = VideoSetupManager.sets;
         for (int i = 0; i < 20; i++) { sensor(262, 6); sensor(1000, 8); }
         check(VideoSetupManager.level == day && VideoSetupManager.sets == n, "20 bridges: not one command");

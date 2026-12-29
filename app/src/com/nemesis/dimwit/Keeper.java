@@ -422,7 +422,9 @@ public final class Keeper extends Service {
 
     /** true while something fades */
     private boolean extras(SharedPreferences p, long now, double l, State s) {
-        boolean warmOn = p.getBoolean("warm", false), parked = Boolean.TRUE.equals(park), themeOn = p.getBoolean("theme", false) || pair && (p.getBoolean("on", false) || road);
+        boolean warmOn = p.getBoolean("warm", false), parked = Boolean.TRUE.equals(park), on = p.getBoolean("on", false),
+            // with Steady brightness unless the owner says otherwise: on Nick's car a look that flips takes the brightness with it (2026-12-29)
+            themeOn = p.getBoolean("theme", on && screen.supported()) || pair && (on || road);
         extra = Math.max(0, Math.min(50, p.getInt("extra", 0)));
         boolean gone = new File(getFilesDir(), RELEASED).exists(), fading = false;
         int argb = 0;
