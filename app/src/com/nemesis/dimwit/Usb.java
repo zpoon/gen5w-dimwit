@@ -21,10 +21,22 @@ final class Usb {
                 if (!src.exists()) continue;
                 try { copy(src, new File(dir, f)); n++; } catch (IOException e) { return "Couldn't write to the USB drive"; }
             }
+            if (n > 0) try { FileOutputStream o = new FileOutputStream(new File(dir, "car.txt")); try { o.write(car(c).getBytes("UTF-8")); o.getFD().sync(); } finally { o.close(); } } catch (IOException e) { }
             try { Runtime.getRuntime().exec("sync").waitFor(); } catch (Exception e) { }
             return n == 0 ? "Nothing to save yet" : "Saved. You can take the drive out";
         }
         return "No USB drive found";
+    }
+
+    /** which model and firmware, and what this head unit can do: nothing that tells one car from another of its kind */
+    static String car(Context c) {
+        Keeper.State s = Keeper.state;
+        return "model " + prop("ro.mobis.targetdir") + "\nfirmware " + prop("ro.build.product") + "\nnew light sensor " + (s.supported ? "yes" : "no")
+            + "\nreading " + s.raw + "\ncamera service " + (!s.warmOn ? "not asked" : s.cameraKnown ? "yes" : "no") + "\nlast problem " + Screen.error + "\n";
+    }
+
+    private static String prop(String n) {
+        try { return (String) Class.forName("android.os.SystemProperties").getMethod("get", String.class).invoke(null, n); } catch (Throwable t) { return ""; }
     }
 
     private static void copy(File a, File b) throws IOException {

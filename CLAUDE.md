@@ -7,6 +7,7 @@ Steady screen brightness for Gen5W head units (Android 4.4). One app (`com.nemes
 - The only things set: the screen's mode (automatic / by hand), its level, and the light or dark look (`setDim`) (`Screen`; review in `notes/brightness.md`). Nothing else in the car, and never the car's own `Settings.System` keys (read only).
 - What the car had is on storage (`files/taken`) before the first change, and goes back on every way out: the switch, NEMESIS removal (`preun.sh`), HMG-API off or removal (`dimwit/svc/guard.sh`). A new way out needs a test in `tests/test_scripts.sh`.
 - The tint (`Tint`, `core/Shade`) never covers a camera: off at any sign of one (`Cameras`), and never shown if the car's camera service can't be reached. A new camera sign only ever adds to that. No sleep or health claims for warmth.
+- No list of car models: the car tells (`isNewLightSensorOn`, from its MICOM at start; the service has the same structure in the US Ioniq 5, a US Kia and an Indian Hyundai build). Say "should work" until an owner's log confirms a model.
 - The owner's own change of brightness wins. No reading from the sensor: touch nothing.
 - `light.csv` holds light, level, day/night and Park only: no position, no speed.
 - Commits authored as Nick, Claude only as co-author, no links to sessions. Builds for cars come from GitHub Actions once there's a repo.

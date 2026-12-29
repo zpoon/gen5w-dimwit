@@ -147,6 +147,9 @@ public class CarTest {
         check(VideoSetupManager.mode == 2, "tried again when asked");
         VideoSetupManager.light = false; Handler.run(5000);
         check(!Keeper.state.supported, "a head unit without the sensor: says so");
+        Handler.run(3000); check(VideoSetupManager.mode == 1, "and the brightness is the car's");
+        set("warm", true); sensor(257, 90); check(over() != 0 && VideoSetupManager.mode == 1, "warmth works there by itself, as long as there are readings"); set("warm", false); sensor(1000, 70);
+        check(Usb.car(new Context()).contains("new light sensor no"), "the log says which kind of car");
         VideoSetupManager.light = true;
         on(false); Handler.run(2000);
         Keeper.prefs(new Context()).edit().putString("curve0", "0:1 60000:1").putInt("fade", 2).putInt("dim", 10).commit(); on(true); sensor(1000, 60);

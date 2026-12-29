@@ -1,6 +1,6 @@
 # Dimwit
 
-Steady screen brightness and night warmth for Hyundai and Kia Gen5W head units (Ioniq 5, Ioniq 6, EV6).
+Steady screen brightness and night warmth for Hyundai and Kia Gen5W head units.
 
 ![The curve, with the screen holding its level under a bridge](docs/screen.png)
 
@@ -19,7 +19,16 @@ dims when it has really been dark for a while (a minute, unless you choose other
 
 Curves can only be changed in Park.
 
-**Not tested on a car yet.** It should run on head units that set the screen by the car's light sensor; on others the app says so and changes nothing.
+**Not tested on a car yet.** No car model is ruled out, as the car itself says what it has:
+
+| Car | Expected |
+|---|---|
+| Gen5W with the newer light sensor (likely Ioniq 5, Ioniq 6, EV6 and other recent models) | Everything should work |
+| Gen5W with the older sensor | Dimwit says so and leaves the brightness alone. Warmth and the steady look may work |
+| Genesis | Unknown |
+| ccNC, Display Audio | Not supported |
+
+If you have surround-view cameras, try "Try it for 30 s" on the Warmth page while parked, and check that the tint goes when a camera shows. If it doesn't, turn Night warmth and Extra dim off and open an issue. For a car not confirmed yet, "Save to USB" in Settings makes a log to attach: light, brightness, the car's model and firmware, nothing about you or where you've been.
 
 ## Install
 

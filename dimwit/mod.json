@@ -3,15 +3,6 @@
   "name": "Dimwit",
   "version": "0.1.0",
   "hmgapi": ">=1.1.0",
-  "system": {
-    "model": [
-      "NEEV",
-      "NEEV23",
-      "NEEV23SE",
-      "CEEV",
-      "CVEV"
-    ]
-  },
   "authors": [
     "zpoon"
   ],
