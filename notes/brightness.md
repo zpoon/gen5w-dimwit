@@ -31,5 +31,6 @@ Read from US Ioniq 5 firmware 260903 (method names checked on the six US builds 
 
 ## The car's own Brightness slider on Nick's car (2026-12-29)
 
-- Settings > Display has one slider (it showed 15), no day and night. Set to 15 by day, `getDimmingDayBrightness`/`getDimmingNightBrightness` stayed 5 and 5, and Dimwit's Steady cluster row, which follows the rheostat, read 15. So the slider most likely is the rheostat (`setRheostatLevel`, 1 to 20), for the center screen as well as the cluster: then the "night level" in Steady cluster dims both. Waiting for his test: that row's minus at night, watching the center screen.
-- The two 5s are not what an owner sets, so the page's "How bright" row (day 5, night 5) misleads: to be replaced once that's known.
+- Settings > Display has one slider (it showed 15), no day and night. Moving it left `getDimmingDayBrightness`/`getDimmingNightBrightness` at 5 and 5. It isn't the rheostat either: the 15 in Dimwit's Steady cluster row was a coincidence (Nick).
+- Most likely it's `VideoSetupManager.setUserBrightness(int)`, two bytes to the MICOM, kept in `user_bright` (`_dr1`, `_dr2`): read in the framework only, as the car's display settings app isn't among the files here. Not known: whether it scales night as well as day.
+- The two 5s aren't what an owner sets, so the page's "How bright" row (day 5, night 5) misleads. Not known: whether they change anything on his car.
