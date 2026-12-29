@@ -97,6 +97,9 @@ public class CarTest {
         VideoSetupManager.bright = false; for (int i = 0; i < 900 && over() == 0; i++) Handler.run(100); Handler.run(1000); PgsManager.listener.onRearViewStatusChanged(true); check(over() == 0, "a camera in the middle of it: no veil"); PgsManager.listener.onRearViewStatusChanged(false);
         VideoSetupManager.bright = true; Handler.run(9000); check(VideoSetupManager.dim == 1 && over() == 0, "light again in the middle of it: day, nothing left over");
         check(VideoSetupManager.sets == n && VideoSetupManager.mode == 1 && day() == 18 && night() == 6, "the car's own levels are never touched");
+        Settings.System.all.put("user_bright", 20); Keeper.open = true; Handler.run(2000); Keeper.open = false; check(Keeper.state.slider.length() == 0, "the slider: nothing moved yet");
+        Handler.run(20000); Settings.System.all.put("user_bright", 15); Settings.System.all.put("user_bright_dr1", 15); Handler.run(2000);
+        check(Keeper.state.slider.equals("user_bright 15") && Keeper.line(f(Keeper.SLIDER)).endsWith("user_bright,20,15,user_bright_dr1,,15") && Keeper.state.brights.contains("(getDimmingNightBrightness) 6"), "found where the car's slider is kept, with the app away");
         on(false); Handler.run(2000); check(VideoSetupManager.dim == 0 && !f("taken").exists(), "off: the car switches by itself again");
         VideoSetupManager.bright = false; Handler.run(20000); press(); check(VideoSetupManager.dim == 2, "dark road by itself"); press(); check(VideoSetupManager.dim == 0 && !f("taken").exists(), "and back to the car's");
         on(true); Handler.run(10000); android.os.SystemClock.now += 100000; Handler.run(3000); VideoSetupManager.dim = 1; Handler.run(4000);

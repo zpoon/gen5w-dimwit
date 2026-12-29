@@ -296,7 +296,7 @@ final class Panel extends View {
         rows(c, 98, new String[][] {
             { null, "Your car has one brightness for day and one for night. This stops it jumping to night under a bridge." },
             { "Now", say },
-            { "How bright", "Set day and night in the car's Display settings. Its sensor gives no finer light, so no curve." },
+            { "How bright", s.slider.length() > 0 ? "Follows the slider in the car's Display settings, day and night. What moved last:" : "Set with the slider in the car's Display settings, for day and night alike." },
             { "Wait to dim", "How long it has to stay dark first. Shorter in Park." },
             { "Extra dim", "Darker than the car goes, only when it's dark outside." },
             { "Steady cluster", s.clusterMost < 1 ? "Not on your car: it doesn't let apps set the cluster's light." : cluster ? "Bright by day, then fades to this level at night. May change the button lights too."
@@ -304,7 +304,7 @@ final class Panel extends View {
         });
         toggle(c, "Steady brightness", L, r, 109, "on", s.on);
         text(c, now, r, 260, 36, s.on || s.road ? SUN : SOFT, Paint.Align.RIGHT, true);
-        text(c, "Day " + (s.both >> 8) + ", night " + (s.both & 255), r, 356, 30, INK, Paint.Align.RIGHT, true);
+        if (s.slider.length() > 0) text(c, s.slider, r, 356, 30, INK, Paint.Align.RIGHT, true);
         step(c, null, dim < 120 ? dim + " s" : dim / 60 + " min", L, r, 417, "dim", DIMS, dim);
         step(c, null, extra == 0 ? "Off" : extra + "%", L, r, 515, "extra", Shade.EXTRA, extra);
         if (s.clusterMost < 1) return;

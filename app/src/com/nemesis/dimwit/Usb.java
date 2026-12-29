@@ -16,7 +16,7 @@ final class Usb {
             File root = new File(r), dir = new File(root, "Dimwit");
             if (!root.isDirectory() || !dir.mkdirs() && !dir.isDirectory()) continue;
             int n = 0;
-            for (String f : new String[] { Keeper.LOG_OLD, Keeper.LOG }) {
+            for (String f : new String[] { Keeper.LOG_OLD, Keeper.LOG, Keeper.SLIDER }) {
                 File src = new File(c.getFilesDir(), f);
                 if (!src.exists()) continue;
                 try { copy(src, new File(dir, f)); n++; } catch (IOException e) { return "Couldn't write to the USB drive"; }
@@ -32,7 +32,7 @@ final class Usb {
     static String car(Context c) {
         Keeper.State s = Keeper.state;
         return "model " + prop("ro.mobis.targetdir") + "\nfirmware " + prop("ro.build.product") + "\nnew light sensor " + (s.supported ? "yes" : "no")
-            + "\nolder day and night levels " + (s.both < 0 ? "none" : (s.both >> 8) + " and " + (s.both & 255)) + "\nreading " + s.raw + (s.guess ? " (not used: going by day and night)" : "") + "\ncluster light levels " + s.clusterMost + "\ncamera service " + (!s.warmOn ? "not asked" : s.cameraKnown ? "yes" : "no") + "\nlast problem " + Screen.error + "\n";
+            + "\nolder day and night levels " + (s.both < 0 ? "none" : (s.both >> 8) + " and " + (s.both & 255)) + "\nreading " + s.raw + (s.guess ? " (not used: going by day and night)" : "") + "\ncluster light levels " + s.clusterMost + "\ncamera service " + (!s.warmOn ? "not asked" : s.cameraKnown ? "yes" : "no") + "\nlast problem " + Screen.error + "\n" + s.brights;
     }
 
     private static String prop(String n) {

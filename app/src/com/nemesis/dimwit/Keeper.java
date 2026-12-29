@@ -47,6 +47,7 @@ public final class Keeper extends Service {
         boolean held, carAuto;    // carAuto: the owner turned the car's own back on
         boolean warmOn, themeOn, themeOff, night, camera, phone, ownFilter, cameraKnown = true;   // themeOff: the owner chose a look in the car's settings
         boolean turning, clusterOn; int clusterMost = -1;     // the instrument cluster's highest light level, -1: not for apps on this car
+        String slider = "", brights = "";       // the car's brightness setting that moved last; all of them
         boolean pair, guess; int both = -1;     // pair: a car with only a day and a night brightness, both: those; guess: no light readings, its day or night instead
         boolean road, mod; boolean[] key = new boolean[2];     // road: dark road mode; key: which star keys are ours
         double warmth = Double.NaN, warmthWanted = Double.NaN; int tint;
@@ -62,6 +63,7 @@ public final class Keeper extends Service {
     private HandlerThread thread;
     private Handler h;
     private Screen screen;
+    private final Slider slider = new Slider();
     private Light light;
     private Steady steady = new Steady();
     // the warmth (as how cool: 100 untouched), the extra dimming (100: none) and the light or dark look (100 day, 0 night) wait the same way
@@ -310,9 +312,26 @@ public final class Keeper extends Service {
         s.level = ours ? sent : -1; s.road = road; s.mod = Keys.mod; s.key = new boolean[] { Keys.ours(0), Keys.ours(1) }; s.least = screen.least(); s.target = steady.target(); s.held = steady.held();
         s.dimsIn = on ? (pair ? look : steady).dimsIn(now, Boolean.TRUE.equals(park)) : -1;
         s.carAuto = p.getBoolean("carAuto", false); s.park = park; s.day = day; s.trouble = trouble;
+        if (open) openAt = now;
+        if (pair && openAt >= 0 && now - openAt < 600000) watch(now);
+        s.slider = slider.moved(); s.brights = slider.all();
         s.scale = new Light(light.save()); s.been = been.clone();
         state = s;
         return open ? Math.min(next, 500) : next;
+    }
+
+    static final String SLIDER = "slider.csv";
+
+    private long openAt = -1;
+
+    /** while the app is open and ten minutes after, for a visit to the car's Display settings: what moved, and whether it was day or night */
+    private void watch(long now) {
+        String s = slider.look(getContentResolver(), screen);
+        if (s == null) return;
+        File f = new File(getFilesDir(), SLIDER);
+        if (f.length() > 100000) return;
+        try { FileOutputStream o = new FileOutputStream(f, true); try { o.write((now / 1000 + "," + (day == null ? "" : day ? "day" : "night") + "," + screen.look() + "," + s + "\n").getBytes("UTF-8")); } finally { o.close(); } }
+        catch (Exception e) { Log.w(TAG, "slider", e); }
     }
 
     private double beginAt(double want) {

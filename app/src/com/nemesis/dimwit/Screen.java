@@ -83,6 +83,16 @@ final class Screen {
 
     boolean level(int v) { return v >= 1 && v <= 100 && call(video, "setManualBrightness", v * 10) != null; }
 
+    /** what the car's services say of its brightness, to find its slider */
+    void levels(java.util.Map<String, String> to) {
+        String e = error;      // not every unit has them all, and that's no trouble
+        for (String m : new String[] { "getBright", "getLastManualBrightLevel", "getDimmingDayBrightness", "getDimmingNightBrightness", "getLast2wayUserGain", "getLast2wayUserOffset" }) {
+            int v = number(call(video, m), Integer.MIN_VALUE); if (v != Integer.MIN_VALUE) to.put("(" + m + ")", String.valueOf(v));
+        }
+        int k = cluster(); if (k >= 0) to.put("(cluster)", String.valueOf(k));
+        error = e;
+    }
+
     /** the light or dark look: 0 automatic, 1 day, 2 night, 3 automatic too; -1 not known. CarPlay and Android Auto follow it */
     int look() { return number(call(video, "getDim"), -1); }
 
