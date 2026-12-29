@@ -11,7 +11,7 @@ Steady screen brightness for Gen5W head units (Android 4.4). One app (`com.nemes
 - The owner's own change of brightness wins. No reading from the sensor: touch nothing.
 - Dark road mode (`Keeper.road`) starts only in the dark, ends by itself in daylight and is never kept over a restart: a screen that dim can't be read by day.
 - A curve is only changed by the owner: dragged, "Keep it", or `core/Lesson` with "Learn by itself" on. No questions or pop-ups while driving, only the answer to a key press.
-- `Finder` (the shadow test, only while the owner runs it) reads plain getters and listens to three services: every call it gets must be answered through `CarReply`, or the head unit restarts (`tests/test_listener.sh`). Take it out once the shadow question is settled.
+- The cluster's small step in shadow can't be seen by the head unit: looked at everything it is told (`notes/brightness.md`, "A step between day and night"). Don't look again without something new.
 - `light.csv` holds light, level, day/night and Park only: no position, no speed.
 - Commits authored as Nick, Claude only as co-author, no links to sessions. Builds for cars come from GitHub Actions once there's a repo.
 

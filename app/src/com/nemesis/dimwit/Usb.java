@@ -16,7 +16,7 @@ final class Usb {
             File root = new File(r), dir = new File(root, "Dimwit");
             if (!root.isDirectory() || !dir.mkdirs() && !dir.isDirectory()) continue;
             int n = 0;
-            for (String f : new String[] { Keeper.LOG_OLD, Keeper.LOG, Keeper.SLIDER, Finder.FILE }) {
+            for (String f : new String[] { Keeper.LOG_OLD, Keeper.LOG, Keeper.SLIDER }) {
                 File src = new File(c.getFilesDir(), f);
                 if (!src.exists()) continue;
                 try { copy(src, new File(dir, f)); n++; } catch (IOException e) { return "Couldn't write to the USB drive"; }

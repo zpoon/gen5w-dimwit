@@ -98,7 +98,7 @@ jobs:
           for f in package/scripts/*.sh dimwit/svc/*.sh; do sh -n "$f"; mksh -n "$f"; done
 
       - name: Test the core and the service against a pretend car
-        run: sh tests/run.sh && sh tests/test_listener.sh
+        run: sh tests/run.sh
 
       - name: Test the package's and the mod's scripts
         run: |

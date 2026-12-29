@@ -119,7 +119,7 @@ final class Panel extends View {
             Curve now = Keeper.curve(getContext(), which);
             if (page == 0 && !now.toString().equals(curve.toString())) { curve = now; picked = -1; }
         }
-        if (page == 2) road(c); else if (page == 3) settings(c); else if (page == 4) shadow(c);
+        if (page == 2) road(c); else if (page == 3) settings(c);
         else if (page == 0 && s.pair) pair(c);
         else { graph(c); if (page == 0) brightness(c); else warmth(c); }
         c.restore();
@@ -396,14 +396,13 @@ final class Panel extends View {
         final int dim = prefs.getInt("dim", 60), bright = prefs.getInt("bright", 3), fade = Math.max(0, Math.min(2, prefs.getInt("fade", 1)));
         rows(c, 98, new String[][] {
             { s.pair ? "Steady day and night look" : null, s.pair ? "Comes with Steady brightness on your car." : s.themeOff ? "Off: you picked a look in the car's settings." : "The light or dark look, on CarPlay and Android Auto too, doesn't flip under a bridge." },
-            { s.pair ? "Shadow test" : null, s.pair ? "Looks for what your car says when its lights come on in shadow. About a minute, parked." : "Set the brightness in the car's settings and the curve moves to match, without asking first." },
+            { s.pair ? "Learn by itself" : null, s.pair ? "Not on your car: it has no curve to learn." : "Set the brightness in the car's settings and the curve moves to match, without asking first." },
             { "Wait to dim", "How long it has to stay dark first." },
             { "Wait to brighten", "Short, so the screen can be read again soon." },
             { "Fade", "How fast it gets darker or warmer." },
             { "Sensor log", noted() ? note + "." : "Light and brightness over time. Nothing about where you've been." },
         });
         if (!s.pair) toggle(c, "Steady day and night look", L, r, 109, "theme", s.themeOn);
-        if (s.pair) button(c, "Open", r - 260, 221, r, 293, false, !parked() ? null : new Tap() { public void go() { open(4); } });
         if (!s.pair) toggle(c, "Learn by itself", L, r, 207, "learn", prefs.getBoolean("learn", false));
         step(c, null, dim < 120 ? dim + " s" : dim / 60 + " min", L, r, 319, "dim", DIMS, dim);
         step(c, null, bright + " s", L, r, 417, "bright", BRIGHTS, bright);
@@ -413,28 +412,6 @@ final class Panel extends View {
             button(c, FADES[i], x + i * (bw + 8), 515, x + i * (bw + 8) + bw, 587, i == fade, i == fade || !parked() ? null : new Tap() { public void go() { set("fade", n); } });
         }
         button(c, saving ? "Saving…" : "Save to USB", r - 260, 613, r, 685, false, saving ? null : new Tap() { public void go() { export(); } });
-    }
-
-    /** three looks at everything the car tells, and what differed in the middle one (Finder) */
-    private void shadow(Canvas c) {
-        final float r = wide - 60;
-        final int done = Finder.done, busy = Finder.busy;
-        String[] names = { "1  Full light", "2  Shadow", "3  Full light again" };
-        float w = (r - L - 32) / 3;
-        for (int i = 0; i < 3; i++) {
-            final int n = i + 1;
-            boolean next = done == i || done == 3 && i == 0;
-            button(c, names[i], L + i * (w + 16), 120, L + i * (w + 16) + w, 200, next && busy < 0, busy >= 0 || !next || !parked() ? null : new Tap() { public void go() { Finder.run(getContext(), n); } });
-        }
-        java.util.List<String> found = Finder.found;
-        String say = busy >= 0 ? "Looking. Keep it like this for " + busy + " s." : done == 0 ? "Headlight switch on AUTO, sensor in full light. Wait 5 s, then press 1."
-            : done == 1 ? "Now shade the sensor until the headlights come on, not fully covered. Keep it so, and press 2." : done == 2 ? "Full light again. Wait until the headlights are off, then press 3."
-            : found.isEmpty() ? "Nothing changed in shadow, of " + Finder.watched() + " readings." : found.size() + " of " + Finder.watched() + " readings changed in shadow:";
-        text(c, say, L, 258, 30, done == 3 && busy < 0 ? SUN : INK, Paint.Align.LEFT, true);
-        if (done == 3 && busy < 0) for (int i = 0; i < Math.min(18, found.size()); i++) {
-            String t = found.get(i);
-            text(c, t.length() > 58 ? t.substring(0, 57) + "…" : t, i < 9 ? L : (L + r) / 2 + 10, 312 + i % 9 * 44, 26, SOFT, Paint.Align.LEFT, false);
-        }
     }
 
     private void step(Canvas c, String t, String v, float l, float r, float y, final String key, final int[] of, int now) {
