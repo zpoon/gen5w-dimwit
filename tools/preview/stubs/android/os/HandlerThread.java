@@ -1,0 +1,1 @@
+package android.os; public class HandlerThread { public HandlerThread(String n) { } public void start() { } public Looper getLooper() { return new Looper(); } public boolean quit() { Handler.jobs.clear(); return true; } }

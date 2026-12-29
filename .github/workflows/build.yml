@@ -1,0 +1,172 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  release:
+    types: [published]
+
+permissions:
+  contents: write   # only used to attach files to a release
+
+# a newer push to a pull request stops the build of the one before; main and releases always finish
+concurrency:
+  group: build-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # Version (tools/version.sh):
+      # - pushes, pull requests, by hand: <VERSION>-beta.<run number + 1>.
+      # - a pre-release tagged v<VERSION>-beta.<k> (or -alpha/-rc): that name, versionCode n.
+      # - a release tagged v<VERSION>: plain VERSION, versionCode ...999 (above every beta).
+      - name: Work out the version
+        env:
+          EVENT: ${{ github.event_name }}
+          TAG: ${{ github.event.release.tag_name }}
+          PRE: ${{ github.event.release.prerelease }}
+        run: |
+          BASE=$(tr -d ' \n\r' < VERSION)
+          N=$((GITHUB_RUN_NUMBER + 1))   # above beta.1, made by hand
+          SUFFIX="-beta.$N"
+          if [ "$EVENT" = release ]; then
+            case "$TAG" in
+              "v$BASE")
+                [ "$PRE" = true ] && { echo "::error::a pre-release needs a tag like v$BASE-beta.1 (got $TAG)"; exit 1; }
+                SUFFIX="";;
+              "v$BASE"-alpha.*|"v$BASE"-beta.*|"v$BASE"-rc.*)
+                [ "$PRE" = true ] || { echo "::error::$TAG is a test version: publish it as a pre-release, or tag v$BASE"; exit 1; }
+                SUFFIX="${TAG#v$BASE}";;
+              *) echo "::error::tag $TAG doesn't match VERSION $BASE (v$BASE, or v$BASE-beta.<n> for a pre-release)"; exit 1;;
+            esac
+          fi
+          echo "EVL_VERSION_SUFFIX=$SUFFIX" >> "$GITHUB_ENV"
+          echo "EVL_VERSION_CODE=$N" >> "$GITHUB_ENV"
+          echo "JDK17=$JAVA_HOME" >> "$GITHUB_ENV"
+          echo "::notice title=Version::$BASE$SUFFIX (code $(EVL_VERSION_SUFFIX=$SUFFIX EVL_VERSION_CODE=$N sh tools/version.sh code))"
+
+      # HMG-API's catalogue pins the mod's zip by SHA-256, and a second build of a version isn't byte for byte the first:
+      # a published version's files are never replaced. After an upload that broke off, delete that release's files by hand, then run it again.
+      - name: A release that has its files keeps them
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          HAS=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases/${{ github.event.release.id }}/assets" -q '.[].name' | grep -iE '^(gen5w-Evenlight-USB\.zip|evenlight.*\.(zip|apk)|SHA256SUMS)$' || true)
+          [ -z "$HAS" ] || { echo "::error title=Already released::$TAG already has: $(echo $HAS). Publish a new version instead."; exit 1; }
+
+      - name: Install Android build-tools 34 and platform 19
+        run: |
+          SDKM="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" "build-tools;34.0.0" "platforms;android-19" > /dev/null
+
+      - name: Install mksh (the head unit's shell)
+        run: |
+          if ! timeout 150 sh -c 'sudo apt-get install -y -qq mksh || { sudo apt-get update -qq && sudo apt-get install -y -qq mksh; }' > /dev/null 2>&1; then
+            echo "::warning title=mksh::apt failed, using Debian's .deb"
+            BASE=https://deb.debian.org/debian/pool/main/m/mksh/
+            DEB=$(curl -fsSL "$BASE" | grep -oE 'mksh_[0-9][^"]*_amd64\.deb' | sort -uV | tail -n 1)
+            [ -n "$DEB" ] || { echo "::error title=mksh::no .deb found at $BASE"; exit 1; }
+            curl -fsSL -o /tmp/mksh.deb "$BASE$DEB"
+            dpkg-deb -x /tmp/mksh.deb /tmp/mksh-cur
+            sudo ln -sf "$(ls /tmp/mksh-cur/bin/mksh /tmp/mksh-cur/usr/bin/mksh 2>/dev/null | head -n 1)" /usr/local/bin/mksh
+          fi
+          mksh -c 'echo "$KSH_VERSION"'
+
+      # the screens' checks measure text: without the car's font it comes out wider
+      - name: Install Roboto (the car's font, for the screens)
+        run: |
+          timeout 90 sudo apt-get install -y -qq fonts-roboto-unhinted > /dev/null 2>&1 || true
+          fc-cache -f > /dev/null 2>&1 || true
+          fc-list | grep -qi roboto || { echo "::warning title=Roboto::not installed: the screens are drawn, but their checks don't count"; echo KW_NOFONT=1 >> "$GITHUB_ENV"; }
+
+      - name: Check the package scripts parse (sh and mksh)
+        run: |
+          for f in package/scripts/*.sh evenlight/svc/*.sh; do sh -n "$f"; mksh -n "$f"; done
+
+      - name: Test the core and the service against a pretend car
+        run: sh tests/run.sh
+
+      - name: Test the package's and the mod's scripts
+        run: |
+          sh tests/test_scripts.sh
+          EVL_SH=mksh sh tests/test_scripts.sh
+
+      - name: Draw every screen (preview)
+        run: tools/preview/run.sh build/preview || [ -n "$KW_NOFONT" ]
+
+      - name: Build APK
+        env:
+          EVL_KEYSTORE_B64: ${{ secrets.EVL_KEYSTORE_B64 }}
+          EVL_TESTED: 1   # by the steps above
+        run: |
+          [ -n "$EVL_KEYSTORE_B64" ] || echo "::warning title=Signing::no EVL_KEYSTORE_B64 secret: signed with a throwaway key, which won't install over a release build"
+          ANDROID_SDK="$ANDROID_SDK_ROOT" tools/build_apk.sh
+
+      - name: Build NEMESIS package + USB bundle
+        run: tools/make_package.sh
+
+      # HMG-API's mod SDK, the release hmgapi-sdk.json pins (sha256 checked). Nothing from it
+      # goes into our files but its signature and NEMESIS wrapper scripts.
+      - name: Build the HMG-API mod (signed) and its NEMESIS package
+        env:
+          MOD_KEY: ${{ secrets.HMGAPI_MOD_KEY }}
+        run: |
+          SDK=$(tools/get_hmgapi_sdk.sh "$RUNNER_TEMP/hmgapi-sdk" | tail -n 1)
+          echo "::notice title=HMG-API mod SDK::$(cat "$SDK/VERSION")"
+          if [ -z "$MOD_KEY" ]; then
+            echo "::notice title=HMG-API mod::no HMGAPI_MOD_KEY secret: the mod isn't built (a throwaway key would give it a different identity)"
+            exit 0
+          fi
+          ( umask 077; printf '%s\n' "$MOD_KEY" > "$RUNNER_TEMP/mod.key" )
+          tools/make_hmgapi_mod.sh "$SDK" "$RUNNER_TEMP/mod.key" || { rm -f "$RUNNER_TEMP/mod.key" "$RUNNER_TEMP/mod.key.pub"; exit 1; }
+          rm -f "$RUNNER_TEMP/mod.key" "$RUNNER_TEMP/mod.key.pub"
+
+      - name: Name the APK and write checksums
+        shell: bash
+        run: |
+          V=$(sh tools/version.sh name)
+          cp app/evenlight.apk "dist/evenlight-$V.apk"
+          # the mod's zips are there only with the HMGAPI_MOD_KEY secret
+          ( cd dist && shopt -s nullglob && sha256sum gen5w-Evenlight-USB.zip evenlight.zip evenlight-*.zip evenlight-*.apk > SHA256SUMS )
+          cat dist/SHA256SUMS
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: Evenlight-${{ github.sha }}
+          path: |
+            dist/gen5w-Evenlight-USB.zip
+            dist/evenlight.zip
+            dist/evenlight-*.zip
+            dist/evenlight-*.apk
+            dist/SHA256SUMS
+
+      # the screens
+      - uses: actions/upload-artifact@v5
+        if: success() || failure()
+        with:
+          name: Evenlight-screens-${{ github.sha }}
+          path: build/preview/*.png
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Attach files to the release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "${{ github.event.release.tag_name }}" \
+            dist/gen5w-Evenlight-USB.zip dist/evenlight.zip dist/evenlight-*.zip dist/evenlight-*.apk dist/SHA256SUMS

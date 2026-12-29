@@ -1,0 +1,34 @@
+# Evenlight
+
+Steady screen brightness for Hyundai and Kia Gen5W head units (Ioniq 5, Ioniq 6, EV6).
+
+![The curve, with the screen holding its level under a bridge](docs/screen.png)
+
+The car's automatic brightness follows every bridge, tree and shadow. Evenlight reads the same light sensor and only
+dims when it has really been dark for a while (a minute, unless you choose otherwise). It brightens again within seconds.
+
+- **Curves:** drag the points to choose how bright the screen is for each amount of light. Tap to add a point. There are three curves, each with a reset.
+- **Waits and fade:** how long before it dims or brightens, and how fast it fades.
+- **Your own level:** set the brightness in the car's settings and it stays until the light really changes. Turning the car's automatic brightness on switches Evenlight off.
+- **Off means off:** switching it off or removing it gives the screen back to the car as it was.
+
+Curves can only be changed in Park.
+
+**Not tested on a car yet.** It should run on head units that set the screen by the car's light sensor; on others the app says so and changes nothing.
+
+## Install
+
+Use one, not both:
+
+- **HMG-API:** install `evenlight-<version>.zip` in the HMG-API app.
+- **NEMESIS:** unpack `gen5w-Evenlight-USB.zip` to the top of a USB drive and plug it in.
+
+Then open Evenlight and switch on "Steady brightness".
+
+If the screen ever stays at one level after a removal, turn "Brightness Auto-Adjusts" on in the car's display settings.
+
+## Building
+
+`ANDROID_SDK=... tools/build_apk.sh`, `tools/make_package.sh`, `tools/make_hmgapi_mod.sh <HMG-API mod SDK> <key>`. Tests: `tests/run.sh`, `tests/test_scripts.sh`, `tools/preview/run.sh`.
+
+AGPL-3.0.

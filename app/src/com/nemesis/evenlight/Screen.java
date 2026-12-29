@@ -1,0 +1,82 @@
+package com.nemesis.evenlight;
+
+import android.content.Context;
+import android.os.IBinder;
+
+import java.lang.reflect.InvocationTargetException;
+
+/**
+ * The head unit's own screen brightness (com.hkmc.setup.VideoSetupManager) and light sensor (com.hkmc.cluster.ClusterManager),
+ * by name, as the car's display settings use them. Review: notes/brightness.md. Only these are ever set:
+ *   setNewBrightnessSettingOption(1 automatic | 2 by hand), setManualBrightness(level x 10)
+ * Calls can wait on the car's services: never on the main thread.
+ */
+final class Screen {
+    static final int AUTO = 1, HAND = 2;
+    static volatile String error;
+
+    private final Object video, cluster;
+    private static Object sys;
+
+    Screen(Context c) {
+        video = make(c, "com.hkmc.setup.VideoSetupManager");
+        cluster = make(c, "com.hkmc.cluster.ClusterManager");
+    }
+
+    private static Object make(Context c, String name) {
+        try { return Class.forName(name).getConstructor(Context.class).newInstance(c.getApplicationContext()); }
+        catch (Throwable t) { error = name.substring(name.lastIndexOf('.') + 1) + ": " + root(t); return null; }
+    }
+
+    static String root(Throwable t) {
+        while (t.getCause() != null && (t instanceof InvocationTargetException || t.getMessage() == null)) t = t.getCause();
+        return t.getClass().getSimpleName() + (t.getMessage() == null ? "" : ": " + t.getMessage());
+    }
+
+    private static Object call(Object o, String m, int... v) {
+        if (o == null) return null;
+        try {
+            if (v.length == 0) return o.getClass().getMethod(m).invoke(o);
+            o.getClass().getMethod(m, int.class).invoke(o, v[0]);
+            return Boolean.TRUE;
+        } catch (Throwable t) { error = m + ": " + root(t); return null; }
+    }
+
+    private static int number(Object v, int none) { return v instanceof Integer ? (Integer) v : none; }
+
+    /** this head unit sets its screen by the car's light sensor, the kind these calls are for */
+    boolean supported() { return Boolean.TRUE.equals(call(video, "isNewLightSensorOn")); }
+
+    int mode() { return number(call(video, "getNewBrightnessSettingOption"), -1); }
+
+    boolean mode(int m) { return (m == AUTO || m == HAND) && call(video, "setNewBrightnessSettingOption", m) != null; }
+
+    /** 1 to 100, the level last set by hand; -1 not known */
+    int level() { int v = number(call(video, "getLastManualBrightLevel"), -1); return v < 10 || v > 1000 ? -1 : v / 10; }
+
+    /** the car's own lowest, 1 to 100 */
+    int least() { int v = number(call(video, "getMinManualBrightLevel"), 10) / 10; return v < 1 || v > 60 ? 1 : v; }
+
+    boolean level(int v) { return v >= 1 && v <= 100 && call(video, "setManualBrightness", v * 10) != null; }
+
+    /** the car's own idea of day (true) or night, for the log; null not known */
+    Boolean day() { Object v = call(video, "getIlluminateStatus"); return v instanceof Boolean ? (Boolean) v : null; }
+
+    /** the sensor's last reading; -1 none. 0 is also what it says before the first one, so that isn't taken here */
+    int light() { int v = number(call(cluster, "getBrightnessSensorSingalValue"), -1); return v > 0 ? v : -1; }   // "Singal" is the car's spelling
+
+    void ask() { call(cluster, "requestBrightnessSensorValue"); }
+
+    /** true in Park, false not, null not readable (the system service's getGearPStatus, a plain getter) */
+    static synchronized Boolean park() {
+        try {
+            if (sys == null) {
+                String n = (String) Class.forName("com.hkmc.Service").getField("SYSTEM_SERVICE").get(null);
+                Object b = Class.forName("android.os.ServiceManager").getMethod("getService", String.class).invoke(null, n);
+                if (b == null) return null;
+                sys = Class.forName("com.hkmc.micom.ISystemService$Stub").getMethod("asInterface", IBinder.class).invoke(null, b);
+            }
+            return (Integer) Class.forName("com.hkmc.micom.ISystemService").getMethod("getGearPStatus").invoke(sys) == 1;
+        } catch (Throwable t) { error = "gear: " + root(t); sys = null; return null; }
+    }
+}

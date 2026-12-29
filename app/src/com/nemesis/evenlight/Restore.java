@@ -1,0 +1,50 @@
+package com.nemesis.evenlight;
+
+import android.os.IBinder;
+
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.FileReader;
+
+/**
+ * Gives the screen back to the car without the app: run by app_process from the packages' scripts as the app is
+ * removed or turned off (package/scripts/preun.sh, evenlight/svc/guard.sh).
+ *   CLASSPATH=<apk> app_process /system/bin com.nemesis.evenlight.Restore <the app's files folder>
+ * Reads "taken" (what the car had: mode, level), sets it back, and writes "released" so a last tick of the app doesn't
+ * take the screen again. No "taken": nothing was changed, nothing is done.
+ */
+public final class Restore {
+    public static void main(String[] a) {
+        String said;
+        try {
+            File taken = new File(a[0], Keeper.TAKEN);
+            if (!taken.exists()) { System.out.println("nothing to put back"); return; }
+            BufferedReader r = new BufferedReader(new FileReader(taken));
+            String l = r.readLine();
+            r.close();
+            try { new FileOutputStream(new File(a[0], Keeper.RELEASED)).close(); } catch (Exception e) { }   // another user's folder: carry on
+            Thread.sleep(500);   // a step of the app that had begun already
+            String n = (String) Class.forName("com.hkmc.Service").getField("VIDEOSETUP_SERVICE").get(null);
+            Object b = Class.forName("android.os.ServiceManager").getMethod("getService", String.class).invoke(null, n);
+            Object v = Class.forName("com.hkmc.setup.IVideoSetupService$Stub").getMethod("asInterface", IBinder.class).invoke(null, b);
+            Class<?> k = Class.forName("com.hkmc.setup.IVideoSetupService");
+            int[] was = was(l);
+            if (was[0] == Screen.HAND && was[1] > 0) k.getMethod("setManualBrightness", int.class).invoke(v, was[1] * 10);
+            k.getMethod("setNewBrightnessSettingOption", int.class).invoke(v, was[0]);
+            taken.delete();
+            said = was[0] == Screen.HAND ? "the screen is back at its own level" : "the car sets the screen again";
+        } catch (Throwable t) { said = "couldn't put the screen back: " + Screen.root(t) + ". Turn \"Brightness Auto-Adjusts\" on in the car's display settings"; }
+        System.out.println(said);
+    }
+
+    /** "mode,level"; anything else is the car's own automatic */
+    static int[] was(String s) {
+        try {
+            String[] x = s.trim().split(",");
+            int m = Integer.parseInt(x[0]), l = Integer.parseInt(x[1]);
+            if (m == Screen.HAND && l >= 1 && l <= 100) return new int[] { m, l };
+        } catch (RuntimeException e) { }
+        return new int[] { Screen.AUTO, -1 };
+    }
+}

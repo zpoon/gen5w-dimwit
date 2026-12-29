@@ -1,0 +1,27 @@
+{
+  "id": "evenlight",
+  "name": "Evenlight",
+  "version": "0.1.0",
+  "hmgapi": ">=1.1.0",
+  "system": { "model": ["NEEV", "NEEV23", "NEEV23SE", "CEEV", "CVEV"] },
+  "authors": ["zpoon"],
+  "license": "AGPL-3.0",
+  "description": "Steady screen brightness: the screen follows the car's light sensor by a curve you drag into shape, and ignores bridges, trees and passing shadows. Three curves, your own waits and fade. Turning it off or removing it gives the screen back to the car.",
+  "live": true,
+  "apps": [ { "apk": "app/evenlight.apk", "package": "com.nemesis.evenlight" } ],
+  "services": [ { "name": "guard", "script": "svc/guard.sh", "user": "root", "start": "android", "restart": true } ],
+  "usb": ["Evenlight"],
+  "provides": {
+    "launcher": [
+      {
+        "package": "com.nemesis.evenlight",
+        "class": "com.nemesis.evenlight.MainActivity",
+        "title": "Evenlight",
+        "icon": "icons/icon.png",
+        "icon_night": "icons/icon_night.png",
+        "icon_disabled": "icons/icon_disabled.png",
+        "icon_disabled_night": "icons/icon_disabled_night.png"
+      }
+    ]
+  }
+}
