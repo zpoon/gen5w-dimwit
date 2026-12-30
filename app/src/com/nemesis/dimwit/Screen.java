@@ -44,20 +44,39 @@ final class Screen {
     private static Object call(Object o, String m, int... v) {
         if (o == null) return null;
         try {
-            if (v.length == 0) return o.getClass().getMethod(m).invoke(o);
-            o.getClass().getMethod(m, int.class).invoke(o, v[0]);
+            String key = o.getClass().getName() + "." + m + v.length;
+            java.lang.reflect.Method f = found.get(key);     // looking one up costs more than calling it
+            if (f == null) found.put(key, f = v.length == 0 ? o.getClass().getMethod(m) : o.getClass().getMethod(m, int.class));
+            if (v.length == 0) return f.invoke(o);
+            f.invoke(o, v[0]);
             return Boolean.TRUE;
         } catch (Throwable t) { error = m + ": " + root(t); return null; }
+    }
+
+    private static final java.util.Map<String, java.lang.reflect.Method> found = new java.util.concurrent.ConcurrentHashMap<String, java.lang.reflect.Method>();
+
+    /** which kind of car it is doesn't change while it runs: asked twice a minute, and more at a start, when the car may not know yet */
+    private static final int KEEP_MS = 30000, START_MS = 60000;
+    private final long made = android.os.SystemClock.elapsedRealtime();
+    private final java.util.Map<String, Object[]> traits = new java.util.HashMap<String, Object[]>();
+
+    private synchronized Object trait(String m) {
+        long now = android.os.SystemClock.elapsedRealtime();
+        Object[] k = traits.get(m);
+        if (k != null && now - (Long) k[1] < (now - made < START_MS ? 2000 : KEEP_MS)) return k[0];
+        Object v = call(video, m);
+        if (v != null) traits.put(m, new Object[] { v, now });   // no answer isn't one to keep
+        return v;
     }
 
     private static int number(Object v, int none) { return v instanceof Integer ? (Integer) v : none; }
 
     /** this head unit sets its screen by the car's light sensor, the kind these calls are for */
-    boolean supported() { return Boolean.TRUE.equals(call(video, "isNewLightSensorOn")); }
+    boolean supported() { return Boolean.TRUE.equals(trait("isNewLightSensorOn")); }
 
     /** the day and the night level, day * 256 + night, in the car's own numbers; -1 not readable */
     int pair() {
-        int d = number(call(video, "getDimmingDayBrightness"), -1), n = number(call(video, "getDimmingNightBrightness"), -1);
+        int d = number(trait("getDimmingDayBrightness"), -1), n = number(trait("getDimmingNightBrightness"), -1);
         return d < 0 || n < 0 || d > 255 || n > 255 ? -1 : d << 8 | n;
     }
 
@@ -79,7 +98,7 @@ final class Screen {
     int level() { int v = number(call(video, "getLastManualBrightLevel"), -1); return v < 10 || v > 1000 ? -1 : v / 10; }
 
     /** the car's own lowest, 1 to 100 */
-    int least() { int v = number(call(video, "getMinManualBrightLevel"), 10) / 10; return v < 1 || v > 60 ? 1 : v; }
+    int least() { int v = number(trait("getMinManualBrightLevel"), 10) / 10; return v < 1 || v > 60 ? 1 : v; }
 
     boolean level(int v) { return v >= 1 && v <= 100 && call(video, "setManualBrightness", v * 10) != null; }
 
@@ -113,6 +132,21 @@ final class Screen {
 
     /** the light sensor's reading, please: it comes as a broadcast (Keeper.SENSOR). What the car's service has kept may be hours old, so that isn't used */
     void ask() { call(cluster, "requestBrightnessSensorValue"); }
+
+    private static Object body;
+
+    /** false: the car is switched off; null not readable (the body control service's getIGNStatus, a plain getter) */
+    static synchronized Boolean ignition() {
+        try {
+            if (body == null) {
+                String n = (String) Class.forName("com.hkmc.Service").getField("BCM_SERVICE").get(null);
+                Object b = Class.forName("android.os.ServiceManager").getMethod("getService", String.class).invoke(null, n);
+                if (b == null) return null;
+                body = Class.forName("com.hkmc.bcm.IBCMService$Stub").getMethod("asInterface", IBinder.class).invoke(null, b);
+            }
+            return (Boolean) Class.forName("com.hkmc.bcm.IBCMService").getMethod("getIGNStatus").invoke(body);
+        } catch (Throwable t) { body = null; return null; }   // without it Dimwit goes on as usual
+    }
 
     /** true in Park, false not, null not readable (the system service's getGearPStatus, a plain getter) */
     static synchronized Boolean park() {

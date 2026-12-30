@@ -21,6 +21,6 @@ public final class MainActivity extends Activity {
 
     private final Runnable again = new Runnable() { @Override public void run() { panel.invalidate(); panel.postDelayed(this, 500); } };
 
-    @Override protected void onResume() { super.onResume(); Keeper.open = true; again.run(); }
-    @Override protected void onPause() { super.onPause(); Keeper.open = false; panel.removeCallbacks(again); panel.settle(); }
+    @Override protected void onResume() { super.onResume(); Keeper.open(true); again.run(); }
+    @Override protected void onPause() { super.onPause(); Keeper.open(false); panel.removeCallbacks(again); panel.settle(); }
 }

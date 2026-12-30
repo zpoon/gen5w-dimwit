@@ -1,6 +1,6 @@
 package android.content;
 public class Intent {
-    public static final String ACTION_SCREEN_ON = "android.intent.action.SCREEN_ON";
+    public static final String ACTION_SCREEN_ON = "android.intent.action.SCREEN_ON", ACTION_SCREEN_OFF = "android.intent.action.SCREEN_OFF";
     private String a; private int v = -1;
     public Intent(Context c, Class<?> k) { } public Intent(String a) { this.a = a; }
     public String getAction() { return a; }

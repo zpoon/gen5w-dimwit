@@ -211,6 +211,28 @@ public class CarTest {
         check(a[0] == 0 && a[2] == 0 && b[0] == 2 && b[1] == 37 && b[2] == -1 && c[0] == 1 && c[2] == 0 && e[0] == 1 && e[2] == 3, "Restore reads what was noted");
     }
 
+    static void display(boolean on) { Context.broadcast(new Intent(on ? Intent.ACTION_SCREEN_ON : Intent.ACTION_SCREEN_OFF)); }
+
+    /** how much is asked of the car: little with everything off, nothing once the car and its screen are off */
+    static void quiet() {
+        on(false); set("warm", false); set("theme", false); VideoSetupManager.mode = 1; sensor(1000, 90);
+        int q = VideoSetupManager.asked, l = ClusterManager.asked; Handler.run(60000);
+        check(VideoSetupManager.asked - q < 30 && ClusterManager.asked - l <= 7, "all off: a few questions a minute (" + (VideoSetupManager.asked - q) + ", light " + (ClusterManager.asked - l) + ")");
+        Keeper.open(true); Handler.run(100); q = VideoSetupManager.asked; Handler.run(2100); check(VideoSetupManager.asked > q, "the app opened: at work at once"); Keeper.open(false); Handler.run(6000);
+        on(true); Handler.run(100); check(Keeper.state.on, "switched on: at work at once"); Handler.run(4000); check(VideoSetupManager.mode == 2, "and the screen is ours after its usual 3 s"); Handler.run(8000);
+        int day = VideoSetupManager.level;
+        com.hkmc.bcm.IBCMService.Stub.on = true; display(false); l = ClusterManager.asked; Handler.run(30000);
+        check(ClusterManager.asked - l > 10, "the screen off on a drive: goes on, the cluster can go by it");
+        com.hkmc.bcm.IBCMService.Stub.on = false; Handler.run(3000); q = VideoSetupManager.asked; l = ClusterManager.asked; int n = VideoSetupManager.sets; Handler.run(200000);
+        check(VideoSetupManager.asked == q && ClusterManager.asked == l && VideoSetupManager.sets == n && f("taken").exists(), "car and screen off: nothing asked, nothing sent, what the car had still kept");
+        ClusterManager.last = 1000; com.hkmc.bcm.IBCMService.Stub.on = true; display(true); Handler.run(500);
+        check(ClusterManager.asked > l, "the car is back: the light is asked for at once"); Handler.run(8000);
+        check(VideoSetupManager.level == day && VideoSetupManager.mode == 2, "and the screen as it was");
+        display(false); com.hkmc.bcm.IBCMService.Stub.on = false; Handler.run(8000); com.hkmc.bcm.IBCMService.Stub.on = true; l = ClusterManager.asked; Handler.run(8000);
+        check(ClusterManager.asked > l, "the car on without its screen: at work again too"); display(true);
+        on(false); Handler.run(3000); check(VideoSetupManager.mode == 1 && !f("taken").exists(), "off gives it back");
+    }
+
     public static void main(String[] a) {
         File[] old = new Context().getFilesDir().listFiles();
         if (old != null) for (File x : old) x.delete();
@@ -280,19 +302,20 @@ public class CarTest {
         check(VideoSetupManager.sets - n < 3 && Keeper.state.trouble != null && Keeper.state.trouble.startsWith("Something"), "something else keeps the automatic on: we stop trying, and say so");
         VideoSetupManager.stubborn = false; on(true); Handler.run(5000);
         check(VideoSetupManager.mode == 2, "tried again when asked");
-        VideoSetupManager.light = false; Handler.run(5000);
+        VideoSetupManager.light = false; Handler.run(32000);   // asked twice a minute
         check(!Keeper.state.supported, "a head unit without the sensor: says so");
         Handler.run(3000); check(VideoSetupManager.mode == 1, "and the brightness is the car's");
         set("warm", true); sensor(257, 90); check(over() != 0 && VideoSetupManager.mode == 1, "warmth works there by itself, as long as there are readings"); set("warm", false); sensor(1000, 70);
         check(Usb.car(new Context()).contains("new light sensor no"), "the log says which kind of car");
         VideoSetupManager.light = true;
-        on(false); Handler.run(2000);
+        on(false); Handler.run(32000);
         Keeper.prefs(new Context()).edit().putString("curve0", "0:1 60000:1").putInt("fade", 2).putInt("dim", 10).commit(); on(true); sensor(1000, 60);
         check(VideoSetupManager.level == 300, "a black curve: still 30 % in daylight");
         String head = Keeper.line(f(Keeper.LOG));
         check(head != null && head.startsWith("time,reading,light"), "the sensor log is written");
         on(false); Handler.run(2000);
         Keeper.prefs(new Context()).edit().putInt("fade", 1).putInt("dim", 60).commit();
+        quiet();
         extras();
         System.out.println(bad == 0 ? "all passed" : bad + " FAILED");
         System.exit(bad == 0 ? 0 : 1);
