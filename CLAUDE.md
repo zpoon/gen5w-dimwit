@@ -22,6 +22,9 @@ Steady screen brightness for Gen5W head units (Android 4.4). One app (`com.nemes
 - `Keeper` (service, one thread), `Screen` (the car's managers by name), `Panel` (Brightness, Warmth, Settings), `Keys` (the star keys, after Kilowatch's), `Cameras`, `Tint`, `Restore` (gives the screen back without the app).
 - `tests/java/CarTest` runs the real `Keeper` against a pretend car (`tools/preview/stubs/com/hkmc`) on a virtual clock. `tools/preview/run.sh` draws the screens and checks them; there should be no AUDIT line.
 
+- How much it asks (performance pass, 2026-12-29): what kind of car it is only twice a minute (`Screen.trait`); everything off, a look every 5 s (`idle`), light every 10 s for the star key and the log; the car switched off
+  (`getIGNStatus`) and its screen off too, nothing at all (`off`), only whether the car is on again. With only the screen off it goes on: the cluster can go by it. Test: `CarTest.quiet`.
+
 ## Not known yet (light.csv from a car answers most)
 - The fade on older cars is off as it comes (Nick, 2026-12-29): the veil and the car's own light can't be timed to each other well enough (`notes/brightness.md`). On, it leans to a dark blink, never a flash; don't tune it finer. `Keeper.veil`, how dark, is measured with night at 14 (0.73) and 20 (0.45) only.
 - Day and night brightness (`Keeper.cluster`, beta.16 as Steady cluster, two places since beta.19): the car's own slider in Display settings is the rheostat (Nick's car, 2026-12-29: 15 to 20 there read as cluster 20 here), for the center screen and the cluster. Not known: whether the buttons' light follows it, and how smooth the steps down look.

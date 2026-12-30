@@ -60,6 +60,15 @@ public final class Keeper extends Service {
     static volatile Keeper running;
     static volatile boolean open;            // the app's screen is up: state twice a second
 
+    static void open(boolean o) { open = o; Keeper k = running; if (o && k != null) k.soon(); }
+
+    /** nothing is switched on: a look every few seconds. Off: the car is off and its screen too, so nothing at all is asked of it */
+    private static final int IDLE_MS = 5000;
+    private volatile boolean idle, dark;     // dark: the head unit's screen is off
+    private boolean off;
+
+    private void soon() { h.removeCallbacks(tick); h.post(tick); }
+
     private HandlerThread thread;
     private Handler h;
     private Screen screen;
@@ -112,7 +121,8 @@ public final class Keeper extends Service {
     private final BroadcastReceiver sensor = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) {
             if (SENSOR.equals(i.getAction())) { int v = i.getIntExtra("VALUE", -1); if (Light.valid(v)) { raw = v; light.read(v); unanswered = 0; } }
-            else sent = -1;   // the screen came on: say the level again
+            else if (Intent.ACTION_SCREEN_OFF.equals(i.getAction())) dark = true;
+            else { dark = false; sent = -1; if (off) soon(); }   // the screen came on: say the level again
         }
     };
 
@@ -132,6 +142,7 @@ public final class Keeper extends Service {
         h = new Handler(thread.getLooper());
         IntentFilter f = new IntentFilter(SENSOR);
         f.addAction(Intent.ACTION_SCREEN_ON);
+        f.addAction(Intent.ACTION_SCREEN_OFF);
         registerReceiver(sensor, f, null, h);
         h.post(new Runnable() { @Override public void run() {
             screen = new Screen(Keeper.this);
@@ -162,6 +173,7 @@ public final class Keeper extends Service {
                 double l = k.light1;
                 k.cool.release(k.coolness(l)); k.clear.release(k.clearness(l));
             }
+            if (k.idle) k.soon();
         } });
     }
 
@@ -246,6 +258,13 @@ public final class Keeper extends Service {
 
     private long step() {
         long now = SystemClock.elapsedRealtime();
+        // parked and switched off: the head unit stays up a few minutes, and nobody sees its screen. Not while it's only
+        // the screen that is off: the instrument cluster can go by ours
+        if (dark && !open && Boolean.FALSE.equals(Screen.ignition())) { off = true; return IDLE_MS; }
+        if (off) {     // back: the light first, the last reading can be hours old
+            off = false; lastSlow = 0; askedAt = now; screen.ask();
+            return 300;
+        }
         SharedPreferences p = prefs(this);
         boolean on = p.getBoolean("on", false);
         if (now - lastSlow >= 2000 || lastSlow == 0) {
@@ -324,7 +343,8 @@ public final class Keeper extends Service {
         s.slider = slider.moved(); s.brights = slider.all();
         s.scale = new Light(light.save()); s.been = been.clone();
         state = s;
-        return open ? Math.min(next, 500) : next;
+        idle = !on && !road && !s.warmOn && extra == 0 && !s.themeOn && s.tint == 0 && had[0] == 0 && had[2] < 0 && had[3] < 1 && next == 1000;
+        return open ? Math.min(next, 500) : idle ? IDLE_MS : next;
     }
 
     static final String SLIDER = "slider.csv";
